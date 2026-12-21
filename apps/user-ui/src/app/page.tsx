@@ -146,7 +146,7 @@ const Page = () => {
         </div>
 
         {!shopLoading && (
-          <div className="m-auto grid grid-cols-1 sm:grid-cols-3 md:grid-cols-4 2xl:grid-cols-5">
+          <div className="m-auto grid grid-cols-1 gap-5 sm:grid-cols-3 sm:gap-6 md:grid-cols-4 2xl:grid-cols-5">
             {shops?.map((shop: any) => (
               <ShopCard key={shop.id} shop={shop} />
             ))}

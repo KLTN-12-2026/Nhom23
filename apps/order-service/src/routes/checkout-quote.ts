@@ -2,6 +2,7 @@ import { isSuspended } from '@packages/utils/admin-access';
 import prisma from '@packages/libs/prisma';
 import { ValidationError } from '@packages/error-handler';
 import { cartLineKey } from '@packages/utils/cart';
+import { normalizeBuildTag } from '@packages/utils/pc-cart';
 import { usdCents } from '@packages/utils/money';
 
 export async function trustedCartItems(cart: any) {
@@ -11,7 +12,8 @@ export async function trustedCartItems(cart: any) {
     const options = item.selectedOptions || {};
     if (['color', 'size'].some(key => options[key] !== undefined && (typeof options[key] !== 'string' || options[key].length > 200))) throw new ValidationError('Invalid product options');
     if (item.variantId != null && (typeof item.variantId !== 'string' || !/^[a-f\d]{24}$/i.test(item.variantId))) throw new ValidationError('Invalid variant ID');
-    return { id: item.id, quantity: item.quantity, variantId: item.variantId || null, selectedOptions: { color: options.color || '', size: options.size || '' } };
+    const buildTag = normalizeBuildTag(item);
+    return { id: item.id, quantity: item.quantity, variantId: item.variantId || null, selectedOptions: { color: options.color || '', size: options.size || '' }, ...(buildTag || {}) };
   });
   const products = await prisma.products.findMany({ where: { id: { in: [...new Set(requested.map(item => item.id))] }, isDeleted: false, status: 'Active' }, include: { images: true, variants: true, shop: { select: { sellers: { select: { suspendedAt: true, suspendedUntil: true } } } } } });
   const productById = new Map(products.map(product => [product.id, product]));

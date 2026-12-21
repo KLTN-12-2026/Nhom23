@@ -1,6 +1,7 @@
 const { spawn, spawnSync } = require('node:child_process');
 const net = require('node:net');
 const path = require('node:path');
+require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true });
 
 process.env.NX_NATIVE_FILE_CACHE_DIRECTORY ||= path.join(__dirname, '..', '.nx', 'native-cache');
 process.env.NX_NO_CLOUD ||= 'true';

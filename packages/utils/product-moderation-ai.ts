@@ -37,9 +37,9 @@ async function imageInput(urlValue: string, remainingBytes: number) {
     }
   } finally { reader.releaseLock(); }
   if (!size) throw new AppError('Product image could not be screened; no moderation decision was made.', 503);
-  const bytes = Buffer.concat(chunks.map(chunk => Buffer.from(chunk)));
+  const bytes = Buffer.concat(chunks.map(chunk => new Uint8Array(chunk)));
   const mimeType = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? 'image/jpeg'
-    : bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? 'image/png'
+    : bytes.subarray(0, 8).equals(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? 'image/png'
       : bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP' ? 'image/webp' : null;
   if (!mimeType) throw new AppError('Unsupported product image format; no moderation decision was made.', 503);
   return { type: 'image', mime_type: mimeType, data: bytes.toString('base64'), bytes: size };

@@ -53,6 +53,10 @@ test('confirmed hardware conflict remains an alert and disables adding component
   expect(html).toContain('role="alert"');
   expect(html).toContain('AM5 / LGA1700');
   expect(cartButton(html)).toContain('disabled=""');
+  // Each conflicting slot offers a jump to components that fit the rest of the build.
+  expect(html.split('Show compatible').length - 1).toBe(2);
+  expect(html).toContain('Show compatible: CPU / Processor');
+  expect(html).toContain('Show compatible: Motherboard');
 });
 
 test('a stale quote cannot display obsolete passed checks or enable adding components', () => {

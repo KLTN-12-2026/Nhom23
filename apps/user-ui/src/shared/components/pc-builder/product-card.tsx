@@ -4,7 +4,7 @@ import React, { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeftRight, Check, ChevronRight, CircuitBoard, Cpu, Fan, HardDrive, MemoryStick, Monitor, PackageCheck, ShieldCheck, Zap } from 'lucide-react';
 import { useStorefrontText } from '@packages/components/storefront-language';
-import type { PcSlot } from '@packages/utils/pc-build';
+import { PC_SLOT_LABELS, type PcCompatibilityCheck, type PcSlot } from '@packages/utils/pc-build';
 import type { PcSelection } from '@packages/utils/pc-build-selection';
 import { formatUSD } from '@packages/utils/money';
 
@@ -97,7 +97,11 @@ export default function PcProductCard({ product, slot, selected, compared, compa
   const stock = Math.max(0, Math.min(Number(product.stock) || 0, variant ? Number(variant.stock) || 0 : Number(product.stock) || 0));
   const hasAvailableVariant = !variants.length || variants.some((item: any) => item.stock > 0);
   const available = stock > 0 && hasAvailableVariant;
-  const ready = available && (variants.length ? !!variant : (!colors.length || colors.includes(color)) && (!sizes.length || sizes.includes(size)));
+  const conflicts: PcCompatibilityCheck[] = Array.isArray(product.recommendation?.checks)
+    ? product.recommendation.checks.filter((check: PcCompatibilityCheck) => check.status === 'conflict') : [];
+  const unknownChecks: PcCompatibilityCheck[] = Array.isArray(product.recommendation?.checks)
+    ? product.recommendation.checks.filter((check: PcCompatibilityCheck) => check.status === 'unknown') : [];
+  const ready = !conflicts.length && available && (variants.length ? !!variant : (!colors.length || colors.includes(color)) && (!sizes.length || sizes.includes(size)));
   const exactSelection = isSelectedProduct && (variants.length
     ? selected?.variantId === variantId
     : selected?.selectedOptions.color === color && selected?.selectedOptions.size === size);
@@ -119,7 +123,23 @@ export default function PcProductCard({ product, slot, selected, compared, compa
       <p className="mb-1.5 truncate text-[11px] font-semibold uppercase tracking-wider text-slate-400">{product.brand || product.subCategory || slot.toUpperCase()}</p>
       <Link href={`/product/${product.slug}`} className="mb-3 line-clamp-2 min-h-12 text-[15px] font-semibold leading-6 text-slate-900 transition hover:text-blue-600 focus-visible:outline-none focus-visible:underline">{product.title}</Link>
       {product.recommendation?.status === 'matched' && <p className="mb-3 flex items-center gap-1.5 text-xs font-medium text-emerald-700"><Check size={13} />{t('Matches checked specifications')}</p>}
-      {product.recommendation?.status === 'unknown' && <p className="mb-3 text-xs text-amber-700">{t('Missing specifications — compatibility needs review')}</p>}
+      {product.recommendation?.status === 'unknown' && <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
+        <p className="font-semibold">{t('Missing specifications — compatibility needs review')}</p>
+        <ul className="mt-1 space-y-2">{unknownChecks.map(check => <li key={check.id}>
+          <p className="font-medium">{t(check.label)}</p>
+          <p>{t('Specifications to verify')}: {t(check.field)}</p>
+          {check.missing.length > 0 && <p>{t('Missing or unclear for')}: {check.missing.map(slot => t(PC_SLOT_LABELS[slot])).join(', ')}</p>}
+          {check.slots.some(slot => check.values[slot]) && <p>{check.slots.filter(slot => check.values[slot]).map(slot => `${t(PC_SLOT_LABELS[slot])}: ${check.values[slot]}`).join(' · ')}</p>}
+        </li>)}</ul>
+      </div>}
+      {conflicts.length > 0 && <div className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-5 text-rose-800">
+        <p className="font-semibold">{t('Does not match checked specifications')}</p>
+        <p>{t('Why this component is incompatible')}</p>
+        <ul className="mt-1 space-y-2">{conflicts.map(check => <li key={check.id}>
+          <p>{t(check.message)}</p>
+          <p className="text-rose-700">{check.slots.filter(slot => check.values[slot]).map(slot => `${t(PC_SLOT_LABELS[slot])}: ${check.values[slot]}`).join(' · ')}</p>
+        </li>)}</ul>
+      </div>}
       {chips.length > 0 && <dl className="mb-4 flex flex-wrap gap-1.5">{chips.map(item => <div key={item.key} className="max-w-full rounded-md bg-slate-100 px-2 py-1 text-[11px] leading-4 text-slate-600" title={`${t(item.label)}: ${item.value}`}><dt className="sr-only">{t(item.label)}</dt><dd className="max-w-[210px] truncate">{item.value}</dd></div>)}</dl>}
       <div className="mb-4 mt-auto space-y-1.5">
         <p className={`flex items-center gap-1.5 text-xs ${available ? 'text-emerald-700' : 'text-slate-500'}`}><span className={`h-1.5 w-1.5 rounded-full ${available ? 'bg-emerald-500' : 'bg-slate-400'}`} />{available ? `${stock} ${t('in stock')}` : t('Out of stock')}</p>
@@ -131,7 +151,7 @@ export default function PcProductCard({ product, slot, selected, compared, compa
       </div>
       {variants.length > 0 ? <div className="mb-3"><label htmlFor={`${fieldId}-sku`} className="mb-1.5 block text-xs font-medium text-slate-600">{t('Select SKU')}</label><select id={`${fieldId}-sku`} className={controlClass} value={variantId} onChange={event => setVariantId(event.target.value)}><option value="">{t('Choose a configuration')}</option>{variants.map((item: any) => <option key={item.id} value={item.id} disabled={item.stock < 1}>{[item.sku, item.color, item.size].filter(Boolean).join(' / ')} · {formatUSD(item.price)}{item.stock < 1 ? ` · ${t('Out of stock')}` : ''}</option>)}</select></div>
         : (colors.length > 0 || sizes.length > 0) && <div className="mb-3 grid grid-cols-2 gap-2">{[{ name: 'color', label: 'Color', values: colors, value: color, setValue: setColor }, { name: 'size', label: 'Size', values: sizes, value: size, setValue: setSize }].filter(option => option.values.length > 0).map(option => <div key={option.name} className={colors.length && sizes.length ? '' : 'col-span-2'}><label htmlFor={`${fieldId}-${option.name}`} className="mb-1.5 block text-xs font-medium text-slate-600">{t(option.label)}</label><select id={`${fieldId}-${option.name}`} className={controlClass} value={option.value} onChange={event => option.setValue(event.target.value)}><option value="">{t('Please select')}</option>{option.values.map(value => <option key={value} value={value}>{value}</option>)}</select></div>)}</div>}
-      <button type="button" onClick={() => onChoose(product, variant?.id, variant ? { color: variant.color || '', size: variant.size || '' } : { color, size })} disabled={!ready || exactSelection} className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-default ${exactSelection ? 'bg-blue-50 text-blue-600' : 'bg-blue-600 text-white shadow-sm shadow-blue-200 hover:bg-blue-700 disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none'}`}>{exactSelection ? <><Check size={16} />{t('Selected')}</> : <>{t(selected ? 'Replace component' : 'Choose component')}<ChevronRight size={16} /></>}</button>
+      <button type="button" onClick={() => onChoose(product, variant?.id, variant ? { color: variant.color || '', size: variant.size || '' } : { color, size })} disabled={!ready || exactSelection} className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-default ${exactSelection ? 'bg-blue-50 text-blue-600' : 'bg-blue-600 text-white shadow-sm shadow-blue-200 hover:bg-blue-700 disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none'}`}>{conflicts.length ? t('Incompatible component') : exactSelection ? <><Check size={16} />{t('Selected')}</> : <>{t(selected ? 'Replace component' : 'Choose component')}<ChevronRight size={16} /></>}</button>
       <label className={`mt-3 flex min-h-8 cursor-pointer items-center justify-center gap-2 text-xs transition ${comparisonFull && !compared ? 'cursor-not-allowed text-slate-400' : compared ? 'text-blue-600' : 'text-slate-500 hover:text-blue-600'}`}><input type="checkbox" className="h-3.5 w-3.5 rounded border-slate-300 accent-blue-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500" checked={compared} disabled={comparisonFull && !compared} onChange={() => onCompare(product)} /><ArrowLeftRight size={13} aria-hidden="true" />{t('Compare specifications')}<span className="sr-only"> {product.title}</span></label>
     </div>
   </article>;

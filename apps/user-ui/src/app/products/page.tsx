@@ -5,10 +5,11 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Range } from 'react-range';
-import { Search, SlidersHorizontal } from 'lucide-react';
+import { SlidersHorizontal } from 'lucide-react';
 import { useStorefrontText } from '@packages/components/storefront-language';
 import axios from '@/utils/axioInstance';
 import ProductCard from '@/shared/cards/product-card';
+import SearchBox from '@/shared/components/search-box';
 
 const colors = [
   { name: 'Black', code: '#000000', aliases: ['Black', '#000', '#000000'] },
@@ -105,7 +106,11 @@ function Catalog() {
           <div className="space-y-4 border-t border-gray-200 pt-4"><label className="flex items-center gap-3 text-sm text-gray-700"><input type="checkbox" className="accent-blue-600" checked={params.get('inStock') === 'true'} onChange={event => change('inStock', event.target.checked ? 'true' : '')} />{t('Chỉ còn hàng')}</label><button className="text-sm font-medium text-blue-600 hover:underline" onClick={() => router.push('/products', { scroll: false })}>{t('Xóa bộ lọc')}</button></div>
         </aside>
         <section className="min-w-0 flex-1 px-2 lg:px-3" aria-busy={query.isFetching}>
-          <form key={params.get('q') || ''} className="relative mb-4" onSubmit={event => { event.preventDefault(); change('q', String(new FormData(event.currentTarget).get('q') || '').trim()); }}><input name="q" aria-label={t('Tên sản phẩm hoặc thương hiệu')} placeholder={t('Tên sản phẩm hoặc thương hiệu…')} defaultValue={params.get('q') || ''} className="h-11 w-full rounded-lg border border-gray-200 bg-white pl-4 pr-12 text-sm outline-none focus:border-blue-500" /><button type="submit" aria-label={t('Tìm kiếm')} className="absolute right-1 top-1 flex h-9 w-9 items-center justify-center rounded-md text-blue-600 hover:bg-blue-50"><Search size={19} /></button></form>
+          <div className="mb-4"><SearchBox key={params.get('q') || ''} variant="catalog" initialValue={params.get('q') || ''} buildUrl={query => {
+            const next = new URLSearchParams(queryString); next.delete('page');
+            query ? next.set('q', query) : next.delete('q');
+            return `/products?${next}`;
+          }} /></div>
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-600"><p role="status">{query.isFetching ? t('Đang tải sản phẩm…') : pagination ? `${pagination.total} ${t('products')}` : ''}</p><label className="flex items-center gap-2">{t('Sắp xếp')}<select value={params.get('sort') || 'newest'} onChange={event => change('sort', event.target.value)} className="max-w-full rounded-md border border-gray-200 bg-white px-3 py-2 outline-none focus:border-blue-500">{[['newest', 'Mới nhất'], ['priceAsc', 'Giá tăng dần'], ['priceDesc', 'Giá giảm dần'], ['popular', 'Bán chạy'], ['rating', 'Đánh giá cao']].map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}</select></label></div>
           {query.isLoading ? <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" aria-label={t('Đang tải sản phẩm…')}>{Array.from({ length: 8 }, (_, index) => <div key={index} className="h-[350px] animate-pulse rounded-xl bg-gray-200" />)}</div> : query.isError ? <div role="alert" className="rounded-lg border border-red-100 bg-white p-6 text-sm text-red-600"><p>{t('Không tải được sản phẩm. Kiểm tra khoảng giá hoặc thử lại.')}</p><button className="mt-3 font-medium underline" onClick={() => query.refetch()}>{t('Thử lại')}</button></div> : query.data?.products.length ? <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">{query.data.products.map((product: any) => <ProductCard key={product.id} product={product} />)}</div> : <p className="rounded-lg bg-white p-6 text-sm text-gray-500">{t('Không có sản phẩm phù hợp. Thử đổi bộ lọc.')}</p>}
           {totalPages > 1 && !query.isError && <nav aria-label={t('Page')} className="mt-8 flex flex-wrap justify-center gap-2">{pageNumbers.map((number, index) => <span key={number} className="inline-flex items-center gap-2">{index > 0 && number - pageNumbers[index - 1] > 1 && <span aria-hidden="true">…</span>}<button disabled={query.isPlaceholderData} aria-current={page === number ? 'page' : undefined} aria-label={`${t('Page')} ${number}`} onClick={() => change('page', String(number))} className={`rounded-full border border-gray-200 px-3 py-1 text-sm disabled:opacity-50 ${page === number ? 'bg-blue-600 text-white' : 'bg-white text-black hover:border-blue-400'}`}>{number}</button></span>)}</nav>}

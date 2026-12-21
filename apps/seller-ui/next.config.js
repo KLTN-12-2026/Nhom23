@@ -9,6 +9,8 @@ const { composePlugins, withNx } = require('@nx/next');
  **/
 const nextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
+  // Local dev is often shared through an ngrok tunnel; allow its dev origins.
+  allowedDevOrigins: ['*.ngrok-free.app', '*.ngrok-free.dev', '*.ngrok.app', '*.ngrok.io'],
   // Bound parallel build workers on local machines with limited memory.
   experimental: { cpus: 2 },
   nx: {

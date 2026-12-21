@@ -7,15 +7,16 @@ export function pcAvailableStock(product: any): number {
   return variants.length ? Math.min(total, variants.reduce((sum: number, variant: any) => sum + Math.max(0, Number(variant.stock) || 0), 0)) : total;
 }
 
-export function recommendPcProducts<T extends { id: string; sale_price: number }>(products: T[], slot: PcSlot, selected: Partial<Record<PcSlot, any>>, sort: 'recommended' | 'priceAsc' | 'priceDesc') {
+export function recommendPcProducts<T extends { id: string; sale_price: number }>(products: T[], slot: PcSlot, selected: Partial<Record<PcSlot, any>>, sort: 'recommended' | 'priceAsc' | 'priceDesc', includeConflicts = false) {
   return products.flatMap(product => {
     const stock = pcAvailableStock(product);
     if (!stock) return [];
     // Replacing a component must not compare it against the old part in that slot.
     const compatibility = assessCompatibility({ ...selected, [slot]: product });
     const checks = compatibility.checks.filter(check => check.slots.includes(slot));
-    if (checks.some(check => check.status === 'conflict')) return [];
-    const status: 'unchecked' | 'unknown' | 'matched' = checks.length === 0 ? 'unchecked' : checks.some(check => check.status === 'unknown') ? 'unknown' : 'matched';
+    const conflict = checks.some(check => check.status === 'conflict');
+    if (conflict && !includeConflicts) return [];
+    const status: 'unchecked' | 'unknown' | 'matched' | 'conflict' = conflict ? 'conflict' : checks.length === 0 ? 'unchecked' : checks.some(check => check.status === 'unknown') ? 'unknown' : 'matched';
     const issues = checks.filter(check => check.status !== 'passed').map(check => ({
       level: check.status === 'conflict' ? 'error' : 'warning',
       message: check.message,
@@ -23,7 +24,7 @@ export function recommendPcProducts<T extends { id: string; sale_price: number }
     return [{ ...product, recommendation: { status, stock, checks, compatibility: { issues } } }];
   }).sort((a, b) => {
     if (sort === 'recommended') {
-      const rank = { matched: 0, unchecked: 1, unknown: 2 };
+      const rank = { matched: 0, unchecked: 1, unknown: 2, conflict: 3 };
       const compatibility = rank[a.recommendation.status] - rank[b.recommendation.status];
       if (compatibility) return compatibility;
       const stock = b.recommendation.stock - a.recommendation.stock;

@@ -9,11 +9,12 @@ import useDeviceTracking from "../../hooks/useDeviceTracking";
 import { useStore } from "../../store";
 import Link from "next/link";
 import Image from "next/image";
-import { Loader2 } from "lucide-react";
+import { Boxes, Loader2, X } from "lucide-react";
 import axiosInstance from "@/utils/axioInstance";
 import { useQuery } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { cartLineKey } from '@packages/utils/cart';
+import { groupCartBuilds } from '@packages/utils/pc-cart';
 import useCartReview from '@/hooks/useCartReview';
 import ShippingAddressSection from '@/shared/cards/shipping-address.card';
 
@@ -172,6 +173,12 @@ const CartPage = () => {
     removeFromCart(id, user, location, deviceInfo);
   };
 
+  // PC Builder carts group components so a whole configuration can be reviewed and removed at once.
+  const cartBuilds = groupCartBuilds(cart);
+  const removeBuild = (build: { keys: string[] }) => {
+    build.keys.forEach(key => removeFromCart(key, user, location, deviceInfo));
+  };
+
   return (
     <div className="w-full bg-white">
       <div className="md:w-[80%] w-[95%] mx-auto min-h-screen">
@@ -192,6 +199,16 @@ const CartPage = () => {
             <div className="w-full lg:w-[70%] min-w-0">
             {review.isError && <div role="alert" className="mb-4 rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">{t("Không tải được giá và tồn kho. ")}<button className="font-medium underline" onClick={()=>review.refetch()}>{t("Thử lại")}</button></div>}
             {changed && <div role="alert" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{t("Một số sản phẩm đã đổi giá. Kiểm tra giá mới bên dưới. ")}<button className="font-semibold underline" onClick={acceptPrices}>{t("Chấp nhận giá mới")}</button></div>}
+            {cartBuilds.length > 0 && <div className="mb-4 space-y-2">{cartBuilds.map(build => <div key={build.buildId} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-blue-600 shadow-sm"><Boxes size={16} aria-hidden="true" /></span>
+                <div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-900">{build.buildName || t("Cấu hình PC")}</p><p className="text-[11px] text-slate-500">{build.count} {t("linh kiện trong giỏ")}</p></div>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-sm font-semibold tabular-nums text-slate-900">${build.subtotal.toFixed(2)}</span>
+                <button type="button" onClick={() => removeBuild(build)} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-blue-200 bg-white px-2.5 text-[11px] font-semibold text-blue-700 transition hover:border-blue-400 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" aria-label={`${t("Xóa cấu hình")} ${build.buildName || t("Cấu hình PC")}`}><X size={12} aria-hidden="true" />{t("Xóa cấu hình")}</button>
+              </div>
+            </div>)}</div>}
             <div className="overflow-x-auto"><table className="w-full border-collapse">
               <thead className="bg-[#f1f3f4] rounded">
                 <tr>
@@ -215,6 +232,7 @@ const CartPage = () => {
                       />
                       <div className="flex flex-col">
                         <span className="font-medium">{item.title}</span>
+                        {item.buildId && <span className="mt-1 inline-flex w-fit items-center gap-1 rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-700"><Boxes size={11} aria-hidden="true" />{item.buildName || t("Cấu hình PC")}</span>}
                         {rowFor(item) && !rowFor(item)?.available && <p role="alert" className="mt-1 max-w-xs text-xs text-red-600">{t(rowFor(item)?.reason || "")}</p>}
                         {item?.selectedOptions && (
                           <div className="text-sm text-gray-500">

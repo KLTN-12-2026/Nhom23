@@ -16,8 +16,18 @@ export default function useSavedPcBuild(ownerId: string | null, onOpen: (parts: 
   const active = useRef(true);
   const working = useRef(false);
   const storageKey = `saved-pc-build:${ownerId || 'guest'}`;
+  // A build saved before signing in is still the visitor's device build after signing in.
+  const deviceKeys = [storageKey, 'saved-pc-build:guest'];
   const current = () => active.current && useStore.getState().ownerId === ownerId;
-  const readDevice = () => parsePcSelections(JSON.parse(localStorage.getItem(storageKey) || '[]'));
+  const readDevice = () => {
+    for (const key of deviceKeys) {
+      try {
+        const parts = parsePcSelections(JSON.parse(localStorage.getItem(key) || '[]'));
+        if (parts.length) return parts;
+      } catch { /* Try the next key; one malformed entry must not hide a valid build. */ }
+    }
+    return [];
+  };
 
   useEffect(() => {
     active.current = true;

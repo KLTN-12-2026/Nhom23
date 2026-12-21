@@ -5,7 +5,9 @@ import db, { resetDb } from './mocks/prisma';
 import { appFor, productId, otherId } from './helpers';
 
 const product = (id: string, specs: any, stock = 10, price = 100) => ({ id, custom_specification: specs, stock, sale_price: price, variants: [] });
-const motherboard = (id: string, socket: string, memoryType: string, stock = 10) => product(id, { socket, memoryType }, stock);
+const motherboard = (id: string, socket: string, memoryType: string, stock = 10) => ({
+  ...product(id, { socket, memoryType }, stock), category: 'Linh kiện máy tính', subCategory: 'Mainboard', tags: ['mainboard'],
+});
 beforeEach(resetDb);
 
 test('matches all selected parts before prioritizing stock, with unknowns last and conflicts excluded', () => {
@@ -62,9 +64,19 @@ test('catalog uses database specs and ranks before paginating, with accurate tot
   const result = await request(appFor('get', '/', buildCatalog)).get('/').query({ slot: 'motherboard', limit: 1, page: 2, parts: JSON.stringify([{ slot: 'cpu', id: productId }]) });
   expect(result.status).toBe(200);
   expect(result.body.products.map((p: any) => p.id)).toEqual(['low']);
-  expect(result.body.pagination).toEqual({ page: 2, total: 2, totalPages: 2 });
+  expect(result.body.pagination).toEqual({ page: 2, total: 3, totalPages: 3 });
   expect(result.body.products[0].recommendation.status).toBe('matched');
   expect(db.products.findMany.mock.calls[0][0].where.id.in).toEqual([productId]);
+});
+
+test('catalog exposes incompatible parts and their reasons after matches', async () => {
+  db.products.findMany.mockResolvedValueOnce([{ ...product(productId, { socket: 'AM5' }), category: 'CPU' }]).mockResolvedValueOnce([
+    motherboard('bad', 'AM4', 'DDR5'), motherboard('good', 'AM5', 'DDR5'),
+  ]);
+  const result = await request(appFor('get', '/', buildCatalog)).get('/').query({ slot: 'motherboard', parts: JSON.stringify([{ slot: 'cpu', id: productId }]) });
+  expect(result.body.products.map((part: any) => part.id)).toEqual(['good', 'bad']);
+  expect(result.body.products[1].recommendation.status).toBe('conflict');
+  expect(result.body.products[1].recommendation.checks[0]).toMatchObject({ status: 'conflict', values: { cpu: 'AM5', motherboard: 'AM4' } });
 });
 
 test.each(['{', '{}', JSON.stringify([{ slot: 'cpu', id: 'bad-id' }]), JSON.stringify([{ slot: 'cpu', id: productId }, { slot: 'cpu', id: otherId }])])('catalog rejects malformed selections: %s', async parts => {

@@ -1,4 +1,6 @@
-# Eshop
+# Nhom23 — Eshop
+
+Xây dựng hệ thống thương mại điện tử phân phối máy tính theo kiến trúc Microservices tích hợp AI tư vấn cấu hình - GVHD: ThS. Nguyễn Hữu Phúc
 
 Multi-vendor PC ecommerce application built with an Nx/TypeScript monorepo, Next.js, Express, Prisma/MongoDB, Redis, Kafka and Stripe.
 

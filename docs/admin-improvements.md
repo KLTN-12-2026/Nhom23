@@ -21,7 +21,6 @@
    - Nhật ký admin ghi người thực hiện, đối tượng, lý do, dữ liệu trước/sau; có lọc thời gian, thao tác, mã đối tượng.
 4. **Công cụ vận hành**
    - Dashboard có đơn chờ quá 48 giờ, hoàn tiền đang chờ và yêu cầu trả hàng đang mở.
-   - Quản lý bản nháp/xuất bản mẫu cấu hình PC, ngân sách, linh kiện và sản phẩm liên kết.
    - Gửi thông báo qua công việc nền bền vững: khóa nhận việc, lô 200 người, lưu tiến độ cùng thông báo trong một giao dịch, khóa chống gửi lặp, xem lịch sử và tiếp tục sau lỗi. Gửi toàn bộ cần tích xác nhận.
    - Tìm cửa hàng/người nhận theo tên/email; không cần nhập mã nội bộ cho thao tác thông thường.
    - Ảnh logo/banner upload lên ImageKit và lưu URL; giới hạn PNG/JPEG/WebP, 5 MB, kiểm tra chữ ký định dạng.
@@ -32,7 +31,7 @@
 | Vai trò | Quyền |
 | --- | --- |
 | owner | Toàn bộ, bao gồm đội ngũ, nhật ký quản trị và cấu hình |
-| operations | Tổng quan, xem/xử lý đơn, sản phẩm, mẫu PC, trả hàng, thông báo |
+| operations | Tổng quan, xem/xử lý đơn, sản phẩm, trả hàng, thông báo |
 | support | Xem/xử lý đơn, khách hàng/người bán, trả hàng, thông báo |
 | finance | Xem đơn, thanh toán, hoàn tiền; không đổi trạng thái giao hàng |
 
@@ -60,7 +59,7 @@ Không dùng `--accept-data-loss` như một bước mặc định. Nếu Prisma
 - 169 kiểm thử implementation qua, gồm phân quyền, phiên bị khóa, Google login bị khóa, chat đang mở, checkout, CSV nhiều lô, trả hàng, Stripe lỗi, chống giả mạo nhật ký admin và múi giờ.
 - 20 kiểm thử tích hợp MongoDB qua, gồm thay đổi owner đồng thời, phí thực tế/ước tính, chống gửi thông báo lặp và sản phẩm bị kiểm duyệt.
 - TypeScript toàn bộ ứng dụng qua; 10 dịch vụ build thành công; admin UI build production thành công.
-- Giao diện được kiểm tra trên dữ liệu giả lập: đăng nhập, tổng quan, duyệt trả hàng và nhật ký phát sinh, lưu mẫu PC, menu/danh sách sản phẩm trên desktop và mobile.
+- Giao diện được kiểm tra trên dữ liệu giả lập: đăng nhập, tổng quan, duyệt trả hàng và nhật ký phát sinh, menu/danh sách sản phẩm trên desktop và mobile.
 - Stripe và ImageKit thật chưa được gọi trong đợt kiểm tra. Không gửi thông báo tới tài khoản thật, không hoàn tiền thật, không thay đổi quyền tài khoản thật.
 
 ## Quy ước cần biết

@@ -4,13 +4,14 @@ import { StorefrontLanguageSwitcher } from '@packages/components/storefront-lang
 
 import Link from "next/link";
 import React from "react";
-import { HeartIcon, Search, ShoppingCart, User } from "lucide-react";
+import { HeartIcon, ShoppingCart, User } from "lucide-react";
 import HeaderBottom from "./header-bottom";
 import useUser from "../../hooks/useUser";
 import { useStore } from "../../store";
 import { NotificationBadge } from '../components/account-tools';
 import { HeaderChatProvider } from '../components/header-chat';
 import { HeaderNotificationsProvider } from '../components/header-notifications';
+import SearchBox from '../components/search-box';
 import MobileNav from '@packages/components/mobile-nav';
 
 const Header = () => {
@@ -30,18 +31,7 @@ const Header = () => {
           </Link>
         </div>
         <StorefrontLanguageSwitcher />
-        <form action="/products" className="w-full md:w-auto md:min-w-[160px] md:max-w-[400px] md:flex-1 order-last md:order-none relative">
-          <input
-            type="search" name="q" aria-label={t("Tìm sản phẩm")}
-            placeholder={t("Tìm sản phẩm…")}
-            className="w-full px-4 font-Poppins font-medium border-[2.5px] border-[#3489FF]
-                    outline-none h-[55px]
-                    "
-          />
-          <button type="submit" aria-label={t("Tìm kiếm")} className="w-[60px] cursor-pointer flex items-center justify-center h-[55px] bg-[#3489FF] absolute top-0 right-0">
-            <Search color="#fff" />
-          </button>
-        </form>
+        <SearchBox />
         <div className="flex w-full flex-wrap items-center justify-between gap-3 pr-2 md:w-auto md:flex-nowrap md:gap-8 md:pr-0">
           <div className="flex items-center gap-2">
             {!isLoading && user ? (

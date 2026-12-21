@@ -1,5 +1,4 @@
 import * as jobs from '../controllers/notification-jobs.controller';
-import * as templates from '../controllers/templates.controller';
 import express, { Router } from "express";
 import {
   getAllProducts,
@@ -89,10 +88,6 @@ router.get('/lookup', isAuthenticated, isAdmin, gov.lookup);
 router.post('/site-image', isAuthenticated, isAdmin, adminPermission('settings'), gov.uploadImage);
 router.get('/notification-jobs', isAuthenticated, isAdmin, adminPermission('notifications'), jobs.notificationJobs);
 router.post('/notification-jobs/:id/retry', isAuthenticated, isAdmin, adminPermission('notifications'), jobs.retryNotification);
-router.get('/templates', isAuthenticated, isAdmin, adminPermission('catalog'), templates.templates);
-router.post('/templates', isAuthenticated, isAdmin, adminPermission('catalog'), templates.saveTemplate);
-router.put('/templates/:id', isAuthenticated, isAdmin, adminPermission('catalog'), templates.saveTemplate);
-
 // Seller unsuspend requests
 router.get('/seller-unsuspend-requests', isAuthenticated, isAdmin, adminPermission('accounts'), gov.getSellerUnsuspendRequests);
 router.patch('/seller-unsuspend-requests/:id', isAuthenticated, isAdmin, adminPermission('accounts'), gov.reviewSellerUnsuspendRequest);

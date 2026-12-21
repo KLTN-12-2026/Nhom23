@@ -9,6 +9,8 @@ const { composePlugins, withNx } = require('@nx/next');
  **/
 const nextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
+  // Local dev is often shared through an ngrok tunnel; allow its dev origins.
+  allowedDevOrigins: ['*.ngrok-free.app', '*.ngrok-free.dev', '*.ngrok.app', '*.ngrok.io'],
   nx: {
     // Set this to true if you would like to use SVGR
     // See: https://github.com/gregberge/svgr

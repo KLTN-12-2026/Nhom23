@@ -2,9 +2,9 @@
 import { useStorefrontText } from '@packages/components/storefront-language';
 import useProductVariant from '@/hooks/useProductVariant';
 import { cartLineKey } from '@packages/utils/cart';
-import Image from "next/image";
 import Link from "next/link";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import toast from "react-hot-toast";
 import Ratings from "../ratings";
 import { Heart, MapPin, MessageCircle, ShoppingCart, X } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -29,9 +29,11 @@ const ProductDetailsCard = ({
   const data = useProductVariant(rawProduct, isSelected, isSizeSelected);
   const [quantity, setQuantity] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
+  const [shopAvatarFailed, setShopAvatarFailed] = useState(false);
+  useEffect(() => setShopAvatarFailed(false), [data?.shop?.avatar]);
 
 
-  const { user } = useUser();
+  const { user, isLoading: userLoading } = useUser();
   const location = useLocationTracking();
   const deviceInfo = useDeviceTracking();
   const addtoWishlist = useStore((state: any) => state.addToWishlist);
@@ -48,7 +50,18 @@ const ProductDetailsCard = ({
   const router = useRouter();
 
   const handleChat = async () => {
-    if (isLoading) {
+    if (isLoading || userLoading) {
+      return;
+    }
+
+    if (!user) {
+      setOpen(false);
+      router.push("/login");
+      return;
+    }
+
+    if (!data?.shop?.sellerId) {
+      toast.error(t("Failed to start chat"));
       return;
     }
 
@@ -60,9 +73,12 @@ const ProductDetailsCard = ({
         { sellerId: data?.shop?.sellerId },
         isProtected,
       );
-      router.push(`/inbox?conversationId=${res.data?.conversationId}`);
+      const conversationId = res.data?.conversationId;
+      if (!conversationId) throw new Error("Missing conversation ID");
+      setOpen(false);
+      router.push(`/inbox?conversationId=${encodeURIComponent(conversationId)}`);
     } catch (error) {
-      console.log(error);
+      toast.error(t("Failed to start chat"));
     } finally {
       setIsLoading(false);
     }
@@ -78,12 +94,11 @@ const ProductDetailsCard = ({
       >
         <section className="bg-slate-50 p-4 md:p-7">
           <div className="relative aspect-square w-full overflow-hidden rounded-lg border border-slate-200 bg-white">
-            <Image
+            <img
               src={data?.images?.[activeImage]?.url || "/product-placeholder.svg"}
               alt={data?.title || t("Product image")}
-              fill
-              sizes="(max-width: 768px) 100vw, 50vw"
-              className="object-contain p-5 md:p-8"
+              className="absolute inset-0 h-full w-full object-contain p-5 md:p-8"
+              onError={event => { if (!event.currentTarget.src.endsWith("/product-placeholder.svg")) event.currentTarget.src = "/product-placeholder.svg"; }}
             />
             <span className="absolute bottom-3 right-3 rounded bg-white/90 px-2 py-1 text-xs font-medium text-slate-600 shadow-sm">
               {activeImage + 1} / {data?.images?.length || 1}
@@ -101,12 +116,11 @@ const ProductDetailsCard = ({
                   className={`h-[76px] w-[76px] shrink-0 overflow-hidden rounded-md border bg-white p-1 transition ${activeImage === index ? "border-blue-600 ring-2 ring-blue-100" : "border-slate-200 hover:border-slate-400"}`}
                   onClick={() => setActiveImage(index)}
                 >
-                  <Image
+                  <img
                     src={img.url || "/product-placeholder.svg"}
                     alt={`${data?.title || "Product"} image ${index + 1}`}
-                    width={68}
-                    height={68}
                     className="h-full w-full object-contain"
+                    onError={event => { if (!event.currentTarget.src.endsWith("/product-placeholder.svg")) event.currentTarget.src = "/product-placeholder.svg"; }}
                   />
                 </button>
               ))}
@@ -128,13 +142,12 @@ const ProductDetailsCard = ({
             <div className="border-b border-gray-300 pb-4 flex items-center justify-between gap-4">
               <div className="flex items-start gap-3">
                 {/* Shop Logo */}
-                {data?.shop?.avatar ? (
-                  <Image
+                {data?.shop?.avatar && !shopAvatarFailed ? (
+                  <img
                     src={data.shop.avatar}
                     alt={t("Shop Logo")}
-                    width={60}
-                    height={60}
                     className="w-[50px] h-[50px] rounded-full object-cover"
+                    onError={() => setShopAvatarFailed(true)}
                   />
                 ) : (
                   <div className="w-[50px] h-[50px] rounded-full bg-gray-200 flex items-center justify-center text-gray-600 font-semibold text-lg">
@@ -165,8 +178,9 @@ const ProductDetailsCard = ({
               {/* Chat with seller button*/}
               <button
                 className="flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
-                onClick={() => handleChat()}
-                disabled={isLoading}
+                type="button"
+                onClick={handleChat}
+                disabled={isLoading || userLoading}
               >
                 <MessageCircle size={16} />
                 {isLoading ? "Opening..." : t("Chat with Seller")}

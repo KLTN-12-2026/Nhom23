@@ -3,6 +3,7 @@ import prisma from "@packages/libs/prisma";
 
 const LOW_STOCK_THRESHOLD = 5;
 const REVENUE_DAYS = 30;
+const STALE_ORDER_HOURS = 48;
 
 // Get dashboard stats for the seller's shop
 export const getSellerStats = async (
@@ -23,6 +24,7 @@ export const getSellerStats = async (
           totalProducts: 0,
           lowStockCount: 0,
           pendingOrders: 0,
+          staleOrderCount: 0,
           statusCounts: {},
         },
         revenueByDay: [],
@@ -46,6 +48,7 @@ export const getSellerStats = async (
       topSales,
       lowStockCount,
       lowStockProducts,
+      staleOrderCount,
       shop,
     ] = await Promise.all([
       prisma.products.count({
@@ -99,6 +102,15 @@ export const getSellerStats = async (
         orderBy: { stock: "asc" },
         take: 8,
         include: { images: true },
+      }),
+      prisma.orders.count({
+        where: {
+          shopId,
+          status: { in: ["Pending", "Confirmed"] },
+          createdAt: {
+            lt: new Date(Date.now() - STALE_ORDER_HOURS * 60 * 60 * 1000),
+          },
+        },
       }),
       prisma.shops.findUnique({
         where: { id: shopId },
@@ -173,6 +185,7 @@ export const getSellerStats = async (
         totalProducts,
         lowStockCount,
         pendingOrders: statusCounts["Pending"] ?? 0,
+        staleOrderCount,
         statusCounts,
       },
       revenueByDay,

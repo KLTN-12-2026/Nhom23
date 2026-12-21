@@ -3,7 +3,7 @@ import db, { resetDb } from './mocks/prisma';
 import { appFor, userId, otherId, productId } from './helpers';
 import { parsePcSelections } from '@packages/utils/pc-build-selection';
 import { componentMatches } from '@packages/utils/pc-build';
-import { getSavedBuild, getSavedBuilds, saveBuild, createPcBuild, buildCatalog, quoteBuild } from '../../apps/product-service/src/controllers/pc-builder.controller';
+import { getSavedBuild, getSavedBuilds, saveBuild, createPcBuild, buildCatalog, quoteBuild, updatePcBuild } from '../../apps/product-service/src/controllers/pc-builder.controller';
 import { notifyPcBuildRestock } from '../../apps/product-service/src/utils/pc-build-restock';
 
 const selection = { slot: 'cpu', id: productId, selectedOptions: { color: 'Black', size: '' } };
@@ -127,9 +127,9 @@ test.each([
   ['', 'b'], ['&sort=priceAsc', 'c'], ['&sort=priceDesc', 'b'],
 ])('PC catalog ranks before pagination with stable product IDs (%s)', async (query, secondId) => {
   db.products.findMany.mockResolvedValue([
-    { id: 'c', sale_price: 50, stock: 1 },
-    { id: 'b', sale_price: 50, stock: 10 },
-    { id: 'a', sale_price: 100, stock: 20 },
+    { id: 'c', category: 'Linh kiện máy tính', subCategory: 'CPU', tags: ['processor'], sale_price: 50, stock: 1 },
+    { id: 'b', category: 'Linh kiện máy tính', subCategory: 'CPU', tags: ['processor'], sale_price: 50, stock: 10 },
+    { id: 'a', category: 'Linh kiện máy tính', subCategory: 'CPU', tags: ['processor'], sale_price: 100, stock: 20 },
   ]);
   const response = await request(appFor('get', '/', buildCatalog)).get('/?slot=cpu&page=2&limit=1' + query);
   expect(response.status).toBe(200);
@@ -183,5 +183,28 @@ test('opening saved references quotes current price and stock, including stock e
   const response = await request(appFor('post', '/', quoteBuild)).post('/').send({ parts: [{ ...selection, price: 1, stock: 99 }] });
   expect(response.status).toBe(200);
   expect(response.body).toMatchObject({ total: 99, canAddToCart: false, parts: [{ sale_price: 99, stock: 0 }] });
-  expect(response.body.issues).toContainEqual({ level: 'error', message: 'CPU is out of stock.' });
+  expect(response.body.issues).toContainEqual({ level: 'error', message: 'CPU is out of stock.', slots: ['cpu'] });
+});
+
+test('a saved build can be renamed inside its owner account only', async () => {
+  const updatedAt = new Date('2026-10-15');
+  db.pcBuild.findFirst.mockResolvedValue({ id: otherId, ownerId: userId, name: 'Old name', parts: [selection], quote: null, updatedAt });
+  db.pcBuild.update.mockResolvedValue({ id: otherId, name: 'Renamed', parts: [selection], quote: null, updatedAt });
+  const response = await request(appFor('patch', '/:id', updatePcBuild)).patch('/' + otherId).send({ name: '  Renamed  ' });
+  expect(response.status).toBe(200);
+  expect(db.pcBuild.update.mock.calls[0][0]).toMatchObject({ where: { id: otherId }, data: { name: 'Renamed' } });
+
+  db.pcBuild.findFirst.mockResolvedValue(null);
+  const denied = await request(appFor('patch', '/:id', updatePcBuild)).patch('/' + productId).send({ name: 'Stolen' });
+  expect(denied.status).toBe(404);
+  expect(db.pcBuild.update).toHaveBeenCalledTimes(1);
+});
+
+test('renaming rejects an empty or oversized name before touching the database', async () => {
+  db.pcBuild.findFirst.mockResolvedValue({ id: otherId, ownerId: userId, name: 'Old', parts: [selection], quote: null, updatedAt: new Date() });
+  for (const name of ['   ', 'x'.repeat(201)]) {
+    const response = await request(appFor('patch', '/:id', updatePcBuild)).patch('/' + otherId).send({ name });
+    expect(response.status).toBe(400);
+  }
+  expect(db.pcBuild.update).not.toHaveBeenCalled();
 });

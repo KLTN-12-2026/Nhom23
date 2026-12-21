@@ -69,7 +69,7 @@ const HeaderBottom = () => {
         <div className="flex min-w-0 flex-1 items-center justify-center">
           {navItems.map((i: NavItemsTypes, index: number) => (
             <Link
-              className={`shrink-0 whitespace-nowrap font-medium ${isSticky ? 'px-2 lg:px-3 text-sm' : 'px-2 lg:px-3 xl:px-5 text-sm xl:text-lg'}`}
+              className={`shrink-0 whitespace-nowrap font-medium text-sm xl:text-lg ${isSticky ? 'px-2 lg:px-3' : 'px-2 lg:px-3 xl:px-5'}`}
               href={i.href}
               key={index}
             >
@@ -80,17 +80,21 @@ const HeaderBottom = () => {
 
         <div className="shrink-0">
           {isSticky && (
-            <div className="flex shrink-0 items-center gap-4">
-              <div className="hidden items-center gap-2 xl:flex">
+            <div className="flex shrink-0 items-center gap-3 xl:gap-4">
+              {/* The account block stays visible on every sticky width, and shows the
+                  real avatar image exactly like the normal header instead of a placeholder icon. */}
+              <div className="flex items-center gap-2">
                 {!isLoading && user ? (
                   <>
                     <Link
                       href={"/profile"}
-                      className="border-2 w-[50px] h-[50px] flex items-center justify-center rounded-full border-[#010f1c1a]"
+                      aria-label={t("Profile")}
+                      title={user?.name ?? t("Profile")}
+                      className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#010f1c1a] xl:h-[44px] xl:w-[44px]"
                     >
-                      <User />
+                      {user?.avatar ? <img src={user.avatar} alt={t("Profile")} className="h-full w-full object-cover" /> : <User size={20} aria-hidden="true" />}
                     </Link>
-                    <Link href={"/profile"}>
+                    <Link href={"/profile"} className="hidden xl:block">
                       <span className="block font-medium">{t("Xin chào")}</span>
                       <span className="block font-medium">
                         {user?.name?.split(" ")[0]}
@@ -101,11 +105,13 @@ const HeaderBottom = () => {
                   <>
                     <Link
                       href={"/login"}
-                      className="border-2 w-[50px] h-[50px] flex items-center justify-center rounded-full border-[#010f1c1a]"
+                      aria-label={t("Đăng nhập")}
+                      title={t("Đăng nhập")}
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#010f1c1a] xl:h-[44px] xl:w-[44px]"
                     >
-                      <User />
+                      <User size={20} aria-hidden="true" />
                     </Link>
-                    <Link href={"/login"}>
+                    <Link href={"/login"} className="hidden xl:block">
                       <span className="block font-medium">{t("Xin chào")}</span>
                       <span className="block font-medium">
                         {isLoading ? "..." : t("Đăng nhập")}

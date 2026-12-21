@@ -4,6 +4,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "node scripts/dev.cjs",
+    "kafka:topics": "node scripts/kafka-topics.cjs",
     "auth-docs": "node apps/auth-service/src/swagger.js",
     "product-docs": "node apps/product-service/src/swagger.js",
     "user-ui": "node scripts/nx-no-daemon.cjs run user-ui:dev",

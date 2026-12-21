@@ -44,9 +44,12 @@ router.get('/seller-violations', isAuthenticated, isSeller, moderation.sellerVio
 router.get('/seller-moderation-tasks', isAuthenticated, isSeller, moderation.sellerModerationTasks);
 router.patch('/seller-moderation-tasks/:id', isAuthenticated, isSeller, moderation.resolveModerationTask);
 import { listVariants, saveVariant } from '../controllers/variants.controller';
-import { buildCatalog, quoteBuild, getSavedBuild, getSavedBuilds, saveBuild, createPcBuild, getPcBuild, updatePcBuild, deletePcBuild } from '../controllers/pc-builder.controller';
+import { buildCatalog, quoteBuild, suggestBuild, planBuild, listBuildTemplates, getSavedBuild, getSavedBuilds, saveBuild, createPcBuild, getPcBuild, updatePcBuild, deletePcBuild } from '../controllers/pc-builder.controller';
 router.get('/pc-builder/catalog', buildCatalog);
 router.post('/pc-builder/quote', quoteBuild);
+router.post('/pc-builder/suggest', suggestBuild);
+router.post('/pc-builder/plan', planBuild);
+router.get('/pc-builder/templates', listBuildTemplates);
 router.get('/pc-builder/saved', isAuthenticated, isUser, getSavedBuild);
 router.put('/pc-builder/saved', isAuthenticated, isUser, saveBuild);
 router.get('/pc-builder/builds', isAuthenticated, isUser, getSavedBuilds);

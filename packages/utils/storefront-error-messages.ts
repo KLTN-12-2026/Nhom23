@@ -92,6 +92,11 @@ export function dynamicStorefrontError(text: string, language: 'vi' | 'en'): str
     [/^CPU \/ motherboard socket mismatch: (.+) \/ (.+)\.$/, (cpu, board) => `Socket CPU / bo mạch chủ không tương thích: ${cpu} / ${board}.`],
     [/^RAM \/ motherboard memory type mismatch: (.+) \/ (.+)\.$/, (ram, board) => `Loại bộ nhớ RAM / bo mạch chủ không tương thích: ${ram} / ${board}.`],
     [/^GPU recommends at least (\d+(?:\.\d+)?) W; selected PSU is (\d+(?:\.\d+)?) W\.$/, (needed, chosen) => `GPU đề xuất nguồn tối thiểu ${needed} W; nguồn đã chọn là ${chosen} W.`],
+    [/^CPU cooler does not list (.+) support \(listed: (.+)\)\.$/, (socket, supported) => `Tản nhiệt không hỗ trợ socket ${socket} theo thông số đã ghi (hỗ trợ ${supported}).`],
+    [/^Case supports (.+), but the motherboard is (.+)\.$/, (supported, board) => `Vỏ hỗ trợ ${supported}, nhưng bo mạch chủ có chuẩn ${board}.`],
+    [/^Graphics card is (\d+(?:\.\d+)?) mm, the case allows up to (\d+(?:\.\d+)?) mm\.$/, (length, limit) => `Card đồ họa dài ${length} mm, vượt giới hạn ${limit} mm của vỏ máy.`],
+    [/^CPU cooler is (\d+(?:\.\d+)?) mm, the case allows up to (\d+(?:\.\d+)?) mm\.$/, (height, limit) => `Tản nhiệt cao ${height} mm, vượt giới hạn ${limit} mm của vỏ máy.`],
+    [/^Estimated system draw is (\d+) W; the selected PSU is (\d+) W\.$/, (draw, supply) => `Hệ thống tiêu thụ ước tính ${draw} W, nhưng nguồn đã chọn chỉ có ${supply} W.`],
   ];
   for (const [pattern, render] of patterns) { const match = pattern.exec(text); if (match) return render(...match.slice(1)); }
   return undefined;

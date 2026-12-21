@@ -301,7 +301,15 @@ export const getOrderById = async (
       return next(new NotFoundError("Order not found."));
     }
 
-    return res.status(200).json({ order });
+    // Status history powers the buyer-facing delivery timeline.
+    const events = await prisma.orderEvent.findMany({
+      where: { orderId: order.id },
+      orderBy: { createdAt: "asc" },
+      take: 100,
+      select: { id: true, from: true, to: true, reason: true, createdAt: true },
+    });
+
+    return res.status(200).json({ order: { ...order, events } });
   } catch (error) {
     return next(error);
   }

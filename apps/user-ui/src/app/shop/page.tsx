@@ -18,6 +18,7 @@ const ProductListingPage = () => {
   const [page, setPage] = useState(1);
   const [shops, setShops] = useState<any[]>([]);
   const [totalPages, setTotalPages] = useState(1);
+  const [loadError, setLoadError] = useState(false);
   const [selectedCountries, setSelectedCountries] = useState<string[]>([]);
 
   const toggleCategory = (label: string) => {
@@ -52,6 +53,7 @@ const ProductListingPage = () => {
 
   const fetchFilteredShops = async () => {
     setIsShopLoading(true);
+    setLoadError(false);
     try {
       const query = new URLSearchParams();
 
@@ -65,10 +67,14 @@ const ProductListingPage = () => {
       const res = await axiosInstance.get(
         `/product/api/get-filtered-shops?${query.toString()}`,
       );
-      setShops(res.data.shops);
-      setTotalPages(res.data.pagination.totalPages);
+      setShops(res.data.shops ?? []);
+      setTotalPages(res.data.pagination?.totalPages ?? 1);
     } catch (error) {
+      // Keep the failure visible instead of leaving an explanatory blank grid.
       console.error("Failed to fetch filtered shops: ", error);
+      setShops([]);
+      setTotalPages(1);
+      setLoadError(true);
     } finally {
       setIsShopLoading(false);
     }
@@ -146,8 +152,15 @@ const ProductListingPage = () => {
                   ></div>
                 ))}
               </div>
+            ) : loadError ? (
+              <div role="alert" className="rounded-lg border border-red-100 bg-white p-6 text-sm text-red-600">
+                <p>{t("Không tải được danh sách cửa hàng. Vui lòng thử lại.")}</p>
+                <button type="button" onClick={() => void fetchFilteredShops()} className="mt-3 font-medium underline">
+                  {t("Thử lại")}
+                </button>
+              </div>
             ) : shops.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-5 sm:gap-6">
                 {shops.map((shop) => (
                   <ShopCard key={shop.id} shop={shop} />
                 ))}

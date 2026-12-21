@@ -4,6 +4,7 @@ import { ValidationError, NotFoundError } from '@packages/error-handler';
 import { isSuspended } from '@packages/utils/admin-access';
 import { shippingQuote } from './checkout-quote';
 import { cartLineKey } from '@packages/utils/cart';
+import { normalizeBuildTag } from '@packages/utils/pc-cart';
 
 export const inspectCart = handle(async (req, res) => {
   const cart = req.body.cart;
@@ -14,15 +15,16 @@ export const inspectCart = handle(async (req, res) => {
   const keys = new Set<string>();
   const rows = cart.map(line => {
     const key = cartLineKey(line); if (keys.has(key)) throw new ValidationError('Duplicate cart line'); keys.add(key);
+    const buildTag = normalizeBuildTag(line) || {};
     const p = products.find(p => p.id === line.id);
-    const unavailable = { key, id: line.id, available: false, reason: 'Sản phẩm hoặc biến thể không còn bán', maxQuantity: 0 };
+    const unavailable = { key, ...buildTag, id: line.id, available: false, reason: 'Sản phẩm hoặc biến thể không còn bán', maxQuantity: 0 };
     if (!p || isSuspended(p.shop.sellers)) return unavailable;
     const options = line.selectedOptions || {};
     const variant = p.variants.find(v => line.variantId ? v.id === line.variantId : v.color === (options.color || '') && v.size === (options.size || ''));
     if ((p.variants.length && (!variant || !variant.active)) || (!p.variants.length && line.variantId)) return unavailable;
     if (!p.variants.length && ((p.colors.length && !p.colors.includes(options.color)) || (p.sizes.length && !p.sizes.includes(options.size)) || (options.color && !p.colors.includes(options.color)) || (options.size && !p.sizes.includes(options.size)))) return unavailable;
     const maxQuantity = Math.max(0, Math.min(variant?.stock ?? p.stock, p.stock - ((totals.get(p.id) || 0) - line.quantity)));
-    return { key, id: p.id, title: p.title, slug: p.slug, shopId: p.shopId, shopName: p.shop.name, images: p.images.map(i => ({ url: i.url })), sale_price: variant?.price ?? p.sale_price, variantId: variant?.id ?? null, selectedOptions: variant ? { color: variant.color, size: variant.size } : options, stock: maxQuantity, maxQuantity, available: maxQuantity >= line.quantity, reason: maxQuantity < line.quantity ? `Chỉ còn tối đa ${maxQuantity} sản phẩm cho lựa chọn này` : null };
+    return { key, ...buildTag, id: p.id, title: p.title, slug: p.slug, shopId: p.shopId, shopName: p.shop.name, images: p.images.map(i => ({ url: i.url })), sale_price: variant?.price ?? p.sale_price, variantId: variant?.id ?? null, selectedOptions: variant ? { color: variant.color, size: variant.size } : options, stock: maxQuantity, maxQuantity, available: maxQuantity >= line.quantity, reason: maxQuantity < line.quantity ? `Chỉ còn tối đa ${maxQuantity} sản phẩm cho lựa chọn này` : null };
   });
   res.json({ rows, shippingByShop: shippingQuote([...new Set(rows.flatMap(r => 'shopId' in r ? [r.shopId] : []))]) });
 });

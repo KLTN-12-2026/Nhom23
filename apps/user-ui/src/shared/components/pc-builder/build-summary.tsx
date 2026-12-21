@@ -7,15 +7,10 @@ import {
   RefreshCw, ShoppingCart, Trash2, TriangleAlert, Zap,
 } from 'lucide-react';
 import { useStorefrontText } from '@packages/components/storefront-language';
-import { PC_SLOTS, PC_MANUAL_CHECK_NOTE, type PcSlot, type PcCompatibilityCheck } from '@packages/utils/pc-build';
+import { PC_SLOTS, PC_SLOT_LABELS, PC_MANUAL_CHECK_NOTE, type PcSlot, type PcCompatibilityCheck } from '@packages/utils/pc-build';
 import type { PcSelection } from '@packages/utils/pc-build-selection';
 import { formatUSD } from '@packages/utils/money';
 
-export const PC_SLOT_LABELS: Record<PcSlot, string> = {
-  cpu: 'CPU / Processor', motherboard: 'Motherboard', ram: 'Memory / RAM',
-  gpu: 'Graphics card', storage: 'Storage', psu: 'Power supply',
-  case: 'PC case', cooler: 'CPU cooler',
-};
 
 const SLOT_ICONS = {
   cpu: Cpu, motherboard: CircuitBoard, ram: MemoryStick, gpu: Monitor,
@@ -33,12 +28,6 @@ type BuildSummaryProps = {
   adding: boolean;
   onRetry: () => void;
 };
-
-const MISSING_SPECIFICATION_WARNINGS = new Set([
-  'Cannot verify CPU / motherboard socket: specifications are missing.',
-  'Cannot verify RAM / motherboard memory type: specifications are missing.',
-  'Cannot verify PSU capacity: wattage or recommended PSU watts is missing.',
-]);
 
 function isCompatibilityCheck(value: any): value is PcCompatibilityCheck {
   return value && ['passed', 'unknown', 'conflict'].includes(value.status) &&
@@ -78,7 +67,7 @@ export default function PcBuildSummary({
   const quoteReady = currentQuote && !quoteLoading && !quoteError &&
     typeof quote?.total === 'number' && Number.isFinite(quote.total) && quote.total >= 0;
   const canAdd = quoteReady && quote?.canAddToCart === true && !adding;
-  const issues: { level: string; message: string }[] = quoteReady && Array.isArray(quote?.issues)
+  const issues: { level: string; message: string; slots?: PcSlot[] }[] = quoteReady && Array.isArray(quote?.issues)
     ? quote.issues.filter((issue: any) => issue && typeof issue.message === 'string') : [];
   const errors = issues.filter(issue => issue.level === 'error');
   const hasCompatibilityChecks = quoteReady && Array.isArray(quote?.compatibility?.checks);
@@ -87,7 +76,7 @@ export default function PcBuildSummary({
   const unknownChecks = checks.filter(check => check.status === 'unknown');
   const passedChecks = checks.filter(check => check.status === 'passed');
   const warnings = issues.filter(issue => issue.level !== 'error' && issue.message !== PC_MANUAL_CHECK_NOTE &&
-    !(hasCompatibilityChecks && checks.length > 0 && MISSING_SPECIFICATION_WARNINGS.has(issue.message)));
+    !(hasCompatibilityChecks && unknownChecks.some(check => check.message === issue.message)));
   const manualNotes: string[] = quoteReady && Array.isArray(quote?.compatibility?.notes)
     ? quote.compatibility.notes.filter((note: any) => typeof note === 'string' && note.trim())
     : [PC_MANUAL_CHECK_NOTE];
@@ -168,7 +157,11 @@ export default function PcBuildSummary({
         {quoteLoading ? <p role="status" className="flex items-center gap-2 rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs leading-5 text-blue-700"><Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />{t('Checking live prices and compatibility…')}</p>
           : quoteError ? <div role="alert" className="rounded-xl border border-red-100 bg-red-50 p-3 text-xs leading-5 text-red-700"><p className="flex items-start gap-2"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{t(quoteError)}</span></p><button type="button" onClick={onRetry} className="ml-6 mt-2 inline-flex items-center gap-1.5 font-semibold underline underline-offset-2"><RefreshCw className="h-3 w-3" aria-hidden="true" />{t('Try again')}</button></div>
             : quoteReady ? <div className="space-y-2">
-              {errors.length > 0 && <div role="alert" className="rounded-xl border border-red-100 bg-red-50 p-3 text-xs leading-5 text-red-700"><p className="flex items-center gap-2 font-semibold"><TriangleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />{t('Review before adding to cart')}</p><ul className="mt-2 space-y-1.5">{errors.map((issue, index) => <li key={`${index}:${issue.message}`} className="break-words">{t(issue.message)}</li>)}</ul></div>}
+              {errors.length > 0 && <div role="alert" className="rounded-xl border border-red-100 bg-red-50 p-3 text-xs leading-5 text-red-700"><p className="flex items-center gap-2 font-semibold"><TriangleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />{t('Review before adding to cart')}</p><ul className="mt-2 space-y-2">{errors.map((issue, index) => <li key={`${index}:${issue.message}`} className="break-words">
+                <span>{t(issue.message)}</span>
+                {checks.filter(check => check.status === 'conflict' && check.message === issue.message).map(check => <p key={check.id} className="mt-0.5 text-red-800">{check.slots.filter(slot => check.values[slot]).map(slot => `${t(PC_SLOT_LABELS[slot])}: ${check.values[slot]}`).join(' · ')}</p>)}
+                {(issue.slots || []).length > 0 && <span className="mt-1 flex flex-wrap gap-1.5">{issue.slots!.map(slot => <button key={slot} type="button" onClick={() => onSelectSlot(slot)} className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2 py-1 text-[11px] font-semibold text-red-700 transition hover:border-red-400 hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500">{t('Show compatible')}: {t(PC_SLOT_LABELS[slot])}<ArrowRight className="h-3 w-3" aria-hidden="true" /></button>)}</span>}
+              </li>)}</ul></div>}
               {unknownChecks.length > 0 && <div className="rounded-xl border border-amber-100 bg-amber-50/70 p-3 text-xs leading-5 text-amber-900">
                 <p className="flex items-center gap-2 font-semibold"><Info className="h-4 w-4 shrink-0" aria-hidden="true" />{t('Needs product specifications')}</p>
                 <p className="mt-1 text-amber-800">{t('The seller has not provided clear specifications for these checks.')}</p>
@@ -181,13 +174,17 @@ export default function PcBuildSummary({
               </div>}
               {warnings.length > 0 && <div className="rounded-xl border border-amber-100 bg-amber-50/70 p-3 text-xs leading-5 text-amber-900">
                 <p className="flex items-center gap-2 font-semibold"><Info className="h-4 w-4 shrink-0" aria-hidden="true" />{t('Specifications to review')}</p>
-                <ul className="mt-2 space-y-2">{warnings.map((issue, index) => <li key={`${index}:${issue.message}`} className="break-words">{t(issue.message)}</li>)}</ul>
+                <ul className="mt-2 space-y-2">{warnings.map((issue, index) => <li key={`${index}:${issue.message}`} className="break-words">
+                  <span>{t(issue.message)}</span>
+                  {(issue.slots || []).length > 0 && <span className="mt-1 flex flex-wrap gap-1.5">{issue.slots!.map(slot => <button key={slot} type="button" onClick={() => onSelectSlot(slot)} className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-white px-2 py-1 text-[11px] font-semibold text-amber-800 transition hover:border-amber-400 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500">{t('Show compatible')}: {t(PC_SLOT_LABELS[slot])}<ArrowRight className="h-3 w-3" aria-hidden="true" /></button>)}</span>}
+                </li>)}</ul>
               </div>}
               {passedChecks.length > 0 && <details className="group rounded-xl border border-emerald-100 bg-emerald-50/50 text-xs leading-5 text-emerald-900">
                 <summary className="flex cursor-pointer list-none items-center gap-2 p-3 font-semibold marker:hidden"><Check className="h-4 w-4 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1">{t('Checked specifications')} ({passedChecks.length})</span><ChevronDown className="h-4 w-4 shrink-0 transition group-open:rotate-180" aria-hidden="true" /></summary>
                 <ul className="space-y-2.5 border-t border-emerald-100 px-3 pb-3 pt-2">{passedChecks.map(check => <li key={check.id} className="break-words">
                   <p className="font-medium">{t(check.label)}</p>
                   <p className="text-emerald-800">{check.slots.filter(slot => typeof check.values[slot] === 'string').map(slot => `${t(PC_SLOT_LABELS[slot])}: ${check.values[slot]}`).join(' · ')}</p>
+                  {check.detail && <p className="text-emerald-700">{t(check.detail)}</p>}
                 </li>)}</ul>
               </details>}
               {hasCompatibilityChecks && checks.length === 0 && <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-600">{t('Select both components in a related pair to check their specifications.')}</p>}
@@ -211,6 +208,9 @@ export default function PcBuildSummary({
           {!adding && <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />}
         </button>
         <p className="mt-3 text-center text-[11px] leading-5 text-slate-500">{t('Shipping and available discounts are calculated at checkout.')}</p>
+        {selectedCount > 0 && selectedCount < PC_SLOTS.length && <p className="mt-2 rounded-lg bg-white px-3 py-2 text-center text-[11px] leading-5 text-slate-500">
+          {PC_SLOTS.length - selectedCount} {t('slots still empty')}. {t('You can still add the remaining components one by one.')}
+        </p>}
       </div>
     </section>
   );

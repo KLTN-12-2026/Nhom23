@@ -6,19 +6,16 @@ import axiosInstance from "@/utils/axioInstance";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
-  CheckCircle,
   Clock,
   Loader2,
   MapPin,
   Package,
-  PackageCheck,
-  ShoppingCart,
-  Truck,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { use } from "react";
 import OrderActions from '@/shared/components/order-actions';
+import OrderTimeline, { type TimelineEvent } from '@/shared/components/order-timeline';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -50,29 +47,14 @@ type Order = {
   paymentStatus?: string;
   totalAmount?: number;
   createdAt?: string;
+  deliveredAt?: string | null;
+  estimatedDelivery?: string | null;
+  trackingNumber?: string | null;
+  cancelledAt?: string | null;
+  cancelReason?: string | null;
+  events?: TimelineEvent[];
   shippingAddress?: ShippingAddress;
   items?: OrderItem[];
-};
-
-// ─── Status Steps ─────────────────────────────────────────────────────────────
-
-const STATUS_STEPS = [
-  { key: "Pending", label: "Pending", Icon: ShoppingCart },
-  { key: "Confirmed", label: "Confirmed", Icon: Package },
-  { key: "Processing", label: "Processing", Icon: PackageCheck },
-  { key: "Shipped", label: "Shipped", Icon: Truck },
-  { key: "Delivered", label: "Delivered", Icon: CheckCircle },
-];
-
-const STATUS_INDEX: Record<string, number> = {
-  Pending: 0,
-  Confirmed: 1,
-  Processing: 2,
-  Ordered: 0,
-  Packed: 1,
-  Shipped: 3,
-  "Out for Delivery": 3,
-  Delivered: 4,
 };
 
 // ─── Fetcher ──────────────────────────────────────────────────────────────────
@@ -127,7 +109,6 @@ export default function OrderDetailPage({
 
   const displayId =
     order.orderNumber ?? order.id?.slice(0, 6) ?? order.id ?? "—";
-  const currentStep = STATUS_INDEX[order.status ?? ""] ?? 0;
   const paymentPaid = order.paymentStatus?.toLowerCase() === "paid";
   const addr = order.shippingAddress;
 
@@ -148,58 +129,11 @@ export default function OrderDetailPage({
             {t("Order ")}<span className="text-blue-500">#{displayId}</span>
           </h1>
 
-          {/* ── Progress Tracker ── */}
           <OrderActions order={order} />
-          <div className={`relative mb-8 ${['Cancelled', 'Returned', 'Refunded'].includes(order.status ?? '') ? 'hidden' : ''}`}>
-            {/* Background line */}
-            <div
-              className="absolute top-4 h-0.5 bg-gray-200 z-0"
-              style={{ left: `${50 / STATUS_STEPS.length}%`, right: `${50 / STATUS_STEPS.length}%` }}
-            />
-            {/* Filled line */}
-            <div
-              className="absolute top-4 h-0.5 bg-green-500 z-0 transition-all duration-500"
-              style={{
-                left: `${50 / STATUS_STEPS.length}%`,
-                width: `${(currentStep / STATUS_STEPS.length) * 100}%`,
-              }}
-            />
-            <div className="relative z-10 flex justify-between">
-              {STATUS_STEPS.map((step, idx) => {
-                const done = idx < currentStep;
-                const active = idx === currentStep;
-                return (
-                  <div
-                    key={step.key}
-                    className="flex flex-col items-center gap-2"
-                    style={{ width: `${100 / STATUS_STEPS.length}%` }}
-                  >
-                    <div
-                      className={`flex h-8 w-8 items-center justify-center rounded-full border-2 transition-all duration-300 ${
-                        done
-                          ? "border-green-500 bg-green-500 text-white shadow-md shadow-green-200"
-                          : active
-                            ? "border-blue-500 bg-blue-500 text-white shadow-md shadow-blue-200"
-                            : "border-gray-300 bg-white text-gray-400"
-                      }`}
-                    >
-                      <step.Icon className="h-3.5 w-3.5" />
-                    </div>
-                    <span
-                      className={`text-center text-[10px] font-medium leading-tight ${
-                        done
-                          ? "text-green-600"
-                          : active
-                            ? "text-blue-600"
-                            : "text-gray-400"
-                      }`}
-                    >
-                      {t(step.label)}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
+
+          {/* ── Delivery timeline ── */}
+          <div className="mb-8">
+            <OrderTimeline order={order} />
           </div>
 
           {/* ── Meta Info ── */}

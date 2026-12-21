@@ -4,7 +4,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from "@packages/error-
 import { imageKit } from "@packages/libs/imagekit";
 import { Prisma } from "@prisma/client";
 import { sendBehaviorLog } from "@packages/utils/logs/behavior-log";
-import { objectId } from "@packages/utils/api";
+import { objectId, pageArgs } from "@packages/utils/api";
 import { transaction } from "@packages/utils/transaction";
 import { scanProductListing } from "@packages/utils/product-moderation-ai";
 import { submitProductReport } from "@packages/utils/product-moderation";
@@ -724,59 +724,44 @@ export const getFilteredShops = async (
   next: NextFunction,
 ) => {
   try {
-    const { categories = [], countries = [], page = 1, limit = 12 } = req.query;
+    const list = (key: string) => {
+      const raw = req.query[key];
+      return (Array.isArray(raw) ? raw : raw ? String(raw).split(',') : [])
+        .map(String).map(value => value.trim()).filter(Boolean).slice(0, 30);
+    };
+    const categories = list('categories');
+    const countries = list('countries');
+    // Shops have no status/deleted flag; visibility follows the owning seller.
+    // A seller is hidden while suspended, including an indefinite suspension.
+    const sellerWhere: Prisma.sellersWhereInput = {
+      OR: [{ suspendedAt: null }, { suspendedUntil: { not: null, lt: new Date() } }],
+    };
+    if (countries.length) sellerWhere.country = { in: countries, mode: 'insensitive' };
 
-    const parsedPage = Number(page);
-    const parsedLimit = Number(limit);
-    const skip = (parsedPage - 1) * parsedLimit;
+    const filters: Prisma.shopsWhereInput = {
+      ...(categories.length ? { category: { in: categories, mode: 'insensitive' } } : {}),
+      sellers: { is: sellerWhere },
+    };
 
-    const filters: Record<string, any> = {
-      status: 'Active', isDeleted: false,};
-
-    if (categories && String(categories).length > 0) {
-      filters.category = {
-        in: Array.isArray(categories)
-          ? categories
-          : String(categories).split(","),
-        mode: "insensitive",
-      };
-    }
-
-    if (countries && String(countries).length > 0) {
-      const countryArray = Array.isArray(countries)
-        ? countries
-        : String(countries).split(",");
-      filters.sellers = {
-        is: {
-          country: {
-            in: countryArray,
-            mode: "insensitive",
-          },
-        },
-      };
-    }
-
+    const { skip, take } = pageArgs(req.query);
     const [shops, total] = await Promise.all([
       prisma.shops.findMany({
         where: filters,
         skip,
-        take: parsedLimit,
+        take,
         include: {
-          // followers: true,
           products: true,
         },
       }),
       prisma.shops.count({ where: filters }),
     ]);
 
-    const totalPages = Math.ceil(total / parsedLimit);
-
     return res.json({
       shops,
       pagination: {
         total,
-        page: parsedPage,
-        totalPages,
+        page: skip / take + 1,
+        totalPages: Math.max(1, Math.ceil(total / take)),
       },
     });
   } catch (error) {
@@ -791,7 +776,7 @@ export const searchProducts = async (
   next: NextFunction,
 ) => {
   try {
-    const query = req.query.q as string;
+    const query = String(req.query.q ?? "").trim().slice(0, 150);
 
     if (!query || query.trim().length === 0) {
       return res.status(400).json({ message: "Search query is required." });
@@ -808,6 +793,12 @@ export const searchProducts = async (
             },
           },
           {
+            brand: {
+              contains: query,
+              mode: "insensitive",
+            },
+          },
+          {
             short_description: {
               contains: query,
               mode: "insensitive",
@@ -819,12 +810,35 @@ export const searchProducts = async (
         id: true,
         title: true,
         slug: true,
+        brand: true,
+        category: true,
+        sale_price: true,
+        regular_price: true,
+        images: { select: { url: true }, take: 1 },
       },
       take: 10,
       orderBy: {
         createdAt: "desc",
       },
     });
+
+    // Distinct brand/category shortcuts for autocomplete suggestions.
+    const seenBrands = new Set<string>();
+    const brands: string[] = [];
+    const seenCategories = new Set<string>();
+    const categories: string[] = [];
+    for (const product of products) {
+      const brand = (product.brand ?? "").trim();
+      if (brand && !seenBrands.has(brand.toLowerCase())) {
+        seenBrands.add(brand.toLowerCase());
+        brands.push(brand);
+      }
+      const category = (product.category ?? "").trim();
+      if (category && !seenCategories.has(category.toLowerCase())) {
+        seenCategories.add(category.toLowerCase());
+        categories.push(category);
+      }
+    }
 
     await sendBehaviorLog("productSearch", {
       type: "info",
@@ -833,7 +847,7 @@ export const searchProducts = async (
       metadata: { queryLength: query.trim().length, resultCount: products.length },
     });
 
-    return res.status(200).json({ products });
+    return res.status(200).json({ products, brands: brands.slice(0, 3), categories: categories.slice(0, 3) });
   } catch (error) {
     return next(error);
   }

@@ -38,7 +38,7 @@ export const filteredCatalog = handle(async (req, res) => {
   const sort = String(req.query.sort ?? 'newest'); if (!sorts[sort]) throw new ValidationError('Invalid sort');
   const { skip, take } = pageArgs(req.query);
   const [products, total, bounds] = await Promise.all([
-    prisma.products.findMany({ where, skip, take, orderBy: [sorts[sort], { id: 'asc' }], include: { images: true, shop: { select: { id: true, name: true } } } }),
+    prisma.products.findMany({ where, skip, take, orderBy: [sorts[sort], { id: 'asc' }], include: { images: true, shop: { select: { id: true, name: true, sellerId: true } } } }),
     prisma.products.count({ where }),
     prisma.products.aggregate({ where: { status: 'Active', isDeleted: false }, _min: { sale_price: true }, _max: { sale_price: true } }),
   ]);

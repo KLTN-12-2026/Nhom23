@@ -77,8 +77,8 @@ function pcSpecificationFields({ category, subCategory }: SpecificationContext):
   if (/cpu|processor|bộ xử lý|motherboard|mainboard|bo mạch/.test(text)) names.add('socket');
   if (/\bram\b|memory|bộ nhớ|motherboard|mainboard|bo mạch/.test(text)) names.add('memoryType');
   if (/\bpsu\b|power supply|nguồn/.test(text)) names.add('wattage');
-  if (/\bgpu\b|\bvga\b|graphics|card đồ họa/.test(text)) names.add('recommendedPsuWatts');
-  const examples: Record<string, string> = { socket: 'e.g. AM5 (or LGA1700, depending on model)', memoryType: 'DDR5', wattage: '750 W', recommendedPsuWatts: '650 W' };
+  if (/\bgpu\b|\bvga\b|graphics|card đồ họa/.test(text)) { names.add('recommendedPsuWatts'); names.add('cardLength'); }
+  const examples: Record<string, string> = { socket: 'e.g. AM5 (or LGA1700, depending on model)', memoryType: 'DDR5', wattage: '750 W', recommendedPsuWatts: '650 W', cardLength: '320 mm (actual card length)' };
   return [...names].map(name => ({ name, example: examples[name] }));
 }
 

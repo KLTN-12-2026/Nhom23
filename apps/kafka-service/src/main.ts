@@ -1,6 +1,7 @@
 import { kafka } from "@packages/utils/kafka";
 import { updateUserAnalytics } from "./services/analytics.service";
 import { updateProductAnalytics } from "./services/analytics.service";
+import { recordPcBuilderEvent } from "./services/pc-funnel.service";
 
 const consumer = kafka.consumer({ groupId: "user-events-group" });
 
@@ -15,6 +16,11 @@ const processQueue = async () => {
   for (const event of events) {
     if (event.action === "shop_visit") {
       // Update shop analytics
+    }
+
+    if (typeof event.action === "string" && event.action.startsWith("pc_build_")) {
+      await recordPcBuilderEvent(event).catch(error => console.log("Error recording PC builder event: ", error));
+      continue;
     }
 
     const validActions = [

@@ -14,7 +14,6 @@ import {
   Send,
   Store,
 } from "lucide-react";
-import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -46,8 +45,7 @@ interface Message {
 }
 
 /* ─────────────────────────── helpers ─────────────────────────── */
-const DEFAULT_AVATAR =
-  "https://hunggiaco.com/wp-content/uploads/2026/03/avatar-mac-dinh-facebook-1-1.jpg";
+const DEFAULT_AVATAR = "/avatar-placeholder.svg";
 
 const formatTime = (iso: string, locale: string) => {
   const d = new Date(iso);
@@ -277,12 +275,11 @@ const Inbox = () => {
                   </button>
 
                   <div className="relative">
-                    <Image
+                    <img
                       src={seller?.avatar || DEFAULT_AVATAR}
                       alt={seller?.name || "Seller"}
-                      width={40}
-                      height={40}
                       className="w-10 h-10 rounded-full object-cover border border-gray-200"
+                      onError={event => { event.currentTarget.onerror = null; event.currentTarget.src = DEFAULT_AVATAR; }}
                     />
                     {seller?.isOnline && (
                       <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-400 rounded-full border-2 border-white" />
@@ -395,12 +392,11 @@ const ConversationItem = ({
     className={`w-full flex items-center gap-3 px-4 py-3 text-left border-b border-gray-50 transition hover:bg-blue-50 ${active ? "bg-blue-50 border-l-2 border-l-blue-500" : ""}`}
   >
     <div className="relative flex-shrink-0">
-      <Image
+      <img
         src={chat.seller.avatar || DEFAULT_AVATAR}
         alt={chat.seller.name}
-        width={44}
-        height={44}
         className="w-11 h-11 rounded-full object-cover border border-gray-200"
+        onError={event => { event.currentTarget.onerror = null; event.currentTarget.src = DEFAULT_AVATAR; }}
       />
       {chat.seller.isOnline && (
         <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-400 rounded-full border-2 border-white" />
@@ -443,16 +439,15 @@ const MessageBubble = ({
   const { t, locale } = useStorefrontText();
   return (
   <div className={`flex items-end gap-2 ${isOwn ? "flex-row-reverse" : "flex-row"}`}>
-    <Image
+    <img
       src={
         isOwn
           ? userAvatar || DEFAULT_AVATAR
           : sellerAvatar || DEFAULT_AVATAR
       }
       alt="avatar"
-      width={28}
-      height={28}
       className="w-7 h-7 rounded-full object-cover flex-shrink-0 border border-gray-200"
+      onError={event => { event.currentTarget.onerror = null; event.currentTarget.src = DEFAULT_AVATAR; }}
     />
     <div
       className={`max-w-[65%] text-sm leading-relaxed ${

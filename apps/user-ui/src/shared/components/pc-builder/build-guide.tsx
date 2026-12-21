@@ -104,39 +104,18 @@ export default function PcBuildGuide({ onApply, currentPartCount = 0 }: { onAppl
     }
     setLoading(true); setError(''); setSuggestions([]); setMissing([]); setQuote(null); setQuoteError(''); setConfirmApply(false);
     try {
-      const profile = goals.find(item => item.id === goal)!;
-      const chosen: SuggestedPart[] = [];
-      let total = 0;
-      let remainingWeight = 1;
-      for (const slot of PC_SLOTS) {
-        const target = Math.max(0, (maxBudget - total) * profile.weights[slot] / remainingWeight);
-        remainingWeight -= profile.weights[slot];
-        const { data } = await axios.get('/product/api/pc-builder/catalog', {
-          params: { slot, sort: 'priceAsc', page: 1, limit: 100, parts: JSON.stringify(chosen.map(item => item.selection)) },
-        });
-        const products: Product[] = Array.isArray(data?.products) ? data.products : [];
-        const options = products.map(product => productChoice(product, slot, maxBudget - total, target)).filter((item): item is SuggestedPart => !!item);
-        const affordable = options.filter(item => item.price <= target);
-        const pool = affordable.length ? affordable : options;
-        pool.sort((a, b) => { var _a, _b; return (statusRank[a.status] || 0) - (statusRank[b.status] || 0) || ((_b = b.price) !== null && _b !== void 0 ? _b : 0) - ((_a = a.price) !== null && _a !== void 0 ? _a : 0); });
-        const next = pool[0];
-        if (next) { chosen.push(next); total += next.price; }
-        else { setMissing(current => [...current, slot]); }
-      }
-      setSuggestions(chosen);
-      if (!chosen.length) setError(t('No in-stock components were found. You can still choose parts manually.'));
-      else {
-        try {
-          const { data } = await axios.post('/product/api/pc-builder/quote', { parts: chosen.map(item => item.selection) });
-          setQuote(data);
-          setSuggestions(chosen.map(item => {
-            const current = data.parts?.find((part: any) => part.slot === item.selection.slot);
-            return current ? { ...item, selection: { slot: current.slot, id: current.id, ...(current.variantId ? { variantId: current.variantId } : {}), selectedOptions: current.selectedOptions || item.selection.selectedOptions }, title: current.title, price: Number(current.sale_price), compatibility: { issues: quoteIssuesForSlot(data, item.selection.slot) } } : item;
-          }));
-        } catch (reason: any) {
-          setQuoteError(reason?.response?.data?.message || t('Could not verify the latest price and compatibility. Review the build before adding it to your cart.'));
-        }
-      }
+      const { data } = await axios.post('/product/api/pc-builder/suggest', { budget: maxBudget, goal });
+      const suggested: SuggestedPart[] = (Array.isArray(data?.suggestions) ? data.suggestions : []).map((item: any) => ({
+        selection: { slot: item.slot, id: item.id, ...(item.variantId ? { variantId: item.variantId } : {}), selectedOptions: item.selectedOptions || { color: '', size: '' } },
+        title: item.title,
+        price: Number(item.price),
+        status: item.status === 'matched' || item.status === 'unknown' ? item.status : 'unchecked',
+        compatibility: { issues: Array.isArray(item.compatibility?.issues) ? item.compatibility.issues : [] },
+      }));
+      setSuggestions(suggested);
+      setMissing(Array.isArray(data?.missing) ? data.missing : []);
+      setQuote(data?.quote ?? null);
+      if (!suggested.length) setError(t('No in-stock components were found. You can still choose parts manually.'));
     } catch (reason: any) {
       setSuggestions([]);
       setError(reason?.response?.data?.message || t('Could not create a suggestion. Please try again.'));

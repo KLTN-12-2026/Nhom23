@@ -1,4 +1,6 @@
 import express from "express";
+import http from "http";
+import https from "https";
 import cors from "cors";
 import proxy from "express-http-proxy";
 import morgan from "morgan";
@@ -132,5 +134,53 @@ const server = app.listen(port, () => {
   } catch (error) {
     console.error("Error initializing site config:", error);
   }
+});
+server.on("upgrade", (req, socket, head) => {
+  const incoming = new URL(req.url || "/", "http://localhost");
+  if (incoming.pathname !== "/chatting-ws") {
+    socket.destroy();
+    return;
+  }
+
+  const target = new URL(process.env.CHATTING_SERVICE_URL || "http://localhost:6006");
+  const transport = target.protocol === "https:" ? https : http;
+  const targetPath = `${target.pathname.replace(/\/$/, "")}/${incoming.search}`;
+  const upstream = transport.request({
+    protocol: target.protocol,
+    hostname: target.hostname,
+    port: target.port || (target.protocol === "https:" ? 443 : 80),
+    method: "GET",
+    path: targetPath,
+    headers: { ...req.headers, host: target.host },
+  });
+  let handled = false;
+
+  upstream.on("upgrade", (response, upstreamSocket, upstreamHead) => {
+    handled = true;
+    const headers = response.rawHeaders.reduce<string[]>((lines, value, index, all) => {
+      if (index % 2 === 0) lines.push(`${value}: ${all[index + 1]}`);
+      return lines;
+    }, []);
+    socket.write(`HTTP/${response.httpVersion} ${response.statusCode} ${response.statusMessage}\r\n${headers.join("\r\n")}\r\n\r\n`);
+    if (upstreamHead.length) socket.write(upstreamHead);
+    if (head.length) upstreamSocket.write(head);
+    upstreamSocket.pipe(socket);
+    socket.pipe(upstreamSocket);
+    upstreamSocket.on("error", () => socket.destroy());
+    socket.on("error", () => upstreamSocket.destroy());
+  });
+  upstream.on("response", response => {
+    handled = true;
+    socket.write(`HTTP/${response.httpVersion} ${response.statusCode} ${response.statusMessage}\r\n`);
+    for (let index = 0; index < response.rawHeaders.length; index += 2) {
+      socket.write(`${response.rawHeaders[index]}: ${response.rawHeaders[index + 1]}\r\n`);
+    }
+    socket.write("\r\n");
+    response.pipe(socket);
+  });
+  upstream.on("error", () => {
+    if (!handled && !socket.destroyed) socket.end("HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n");
+  });
+  upstream.end();
 });
 server.on("error", console.error);
