@@ -1,0 +1,24 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "out-tsc/auth-service",
+    "types": [
+      "node",
+      "express"
+    ],
+    // "ignoreDeprecations": "6.0",
+    "rootDir": "../../",
+    "tsBuildInfoFile": "out-tsc/auth-service/tsconfig.app.tsbuildinfo"
+  },
+  "include": [
+    "src/**/*.ts",
+    "../../packages/**/*.ts"
+, "../../packages/components/input/index.tsx", "../../packages/size-selector/index.tsx"  ],
+  "exclude": [
+    "out-tsc",
+    "dist",
+    "jest.config.ts",
+    "src/**/*.spec.ts",
+    "src/**/*.test.ts"
+  ]
+}

@@ -1,0 +1,708 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model images {
+  id        String    @id @default(auto()) @map("_id") @db.ObjectId
+  file_id   String
+  url       String
+  userId    String?   @db.ObjectId
+  shopId    String?   @db.ObjectId
+  productId String?   @db.ObjectId
+  users     users?    @relation(fields: [userId], references: [id])
+  shops     shops?    @relation(fields: [shopId], references: [id])
+  products  products? @relation(fields: [productId], references: [id])
+}
+
+model oauthIdentity {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  subject String @unique
+  userId String @db.ObjectId
+  createdAt DateTime @default(now())
+}
+
+model pushSubscription {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  endpoint String @unique
+  actorId String @db.ObjectId
+  actorType String
+  subscription Json
+  createdAt DateTime @default(now())
+}
+
+model chatAttachment {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  url String @unique
+  actorId String @db.ObjectId
+  conversationId String @db.ObjectId
+  createdAt DateTime @default(now())
+}
+
+model paymentSession {
+  id String @id @map("_id")
+  userId String @db.ObjectId
+  payload Json
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model paymentReceipt {
+  id String @id @map("_id")
+  sessionId String?
+  userId String @db.ObjectId
+  orderIds String[] @db.ObjectId
+  createdAt DateTime @default(now())
+  @@index([sessionId, userId])
+}
+
+model users {
+  id            String          @id @default(auto()) @map("_id") @db.ObjectId
+  name          String
+  email         String          @unique
+  password      String?
+  role          String          @default("user")
+  adminRole     String?
+  suspendedAt   DateTime?
+  suspendedUntil DateTime?
+  suspensionReason String?
+  following     String[]
+  avatar        images[]
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  shopReviews   shopReviews[]
+  orders        orders[]
+  addresses     address[]
+  notifications notifications[]
+  productReviews productReviews[]
+}
+
+model shopReviews {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  user      users    @relation(fields: [userId], references: [id])
+  rating    Float
+  reviews   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  shopsId   String?  @db.ObjectId
+  shops     shops?   @relation(fields: [shopsId], references: [id])
+}
+
+model shops {
+  id            String        @id @default(auto()) @map("_id") @db.ObjectId
+  name          String
+  bio           String?
+  category      String?
+  avatar        images[]
+  coverBanner   String?
+  address       String?
+  opening_hours String?
+  website       String?
+  socialLinks   Json?
+  orderAutomation Json?
+  ratings       Float?        @default(0.0)
+  reviews       shopReviews[]
+  sellerId      String        @unique @db.ObjectId
+  sellers       sellers       @relation(fields: [sellerId], references: [id])
+  products      products[]
+  orders        orders[]
+  unsuspendRequests sellerUnsuspendRequest[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model sellers {
+  id            String          @id @default(auto()) @map("_id") @db.ObjectId
+  name          String
+  email         String          @unique
+  phone_number  String
+  country       String
+  password      String?
+  stripe_id     String?
+  suspendedAt   DateTime?
+  suspendedUntil DateTime?
+  suspensionReason String?
+  moderationRevision Int @default(0)
+  shop          shops?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  notifications notifications[]
+  unsuspendRequests sellerUnsuspendRequest[]
+}
+
+model site_config {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  categories    String[]
+  subCategories Json
+  logo          String?
+  banner        String?
+}
+
+model discountCodes {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  public_name   String
+  discountType  String
+  discountValue Float
+  discountCode  String
+  sellerId      String   @db.ObjectId
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+enum productStatus {
+  Active
+  Inactive
+  Draft
+  Suspended
+  PendingReview
+  Rejected
+}
+
+model products {
+  id                   String        @id @default(auto()) @map("_id") @db.ObjectId
+  title                String
+  slug                 String        @unique
+  category             String
+  subCategory          String
+  short_description    String?
+  detailed_description String
+  images               images[]
+  video_url            String?
+  tags                 String[]
+  brand                String?
+  colors               String[]
+  sizes                String[]
+  starting_date        DateTime?
+  ending_date          DateTime?
+  stock                Int
+  sale_price           Float
+  regular_price        Float
+  rating               Float         @default(5)
+  totalSales           Float         @default(0.0)
+  warranty             String
+  custom_specification Json?
+  custom_properties    Json?
+  isDeleted            Boolean       @default(false)
+  cash_on_delivery     String?
+  discount_codes       String[]      @db.ObjectId
+  status               productStatus @default(Active)
+  moderationReason     String?
+  deleteAt             DateTime?     @default(now())
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+  shopId               String        @db.ObjectId
+  shop                 shops         @relation(fields: [shopId], references: [id])
+  orderItems           orderItems[]
+  reviews              productReviews[]
+  inventoryHistory     inventoryHistory[]
+  variants             productVariant[]
+}
+
+model productVariant {
+  id        String @id @default(auto()) @map("_id") @db.ObjectId
+  productId String @db.ObjectId
+  product   products @relation(fields: [productId], references: [id])
+  sku       String
+  color     String @default("")
+  size      String @default("")
+  price     Float
+  stock     Int
+  active    Boolean @default(true)
+  @@unique([productId, sku])
+  @@unique([productId, color, size])
+}
+
+model productReviews {
+  id        String @id @default(auto()) @map("_id") @db.ObjectId
+  productId String @db.ObjectId
+  product   products @relation(fields: [productId], references: [id])
+  userId    String @db.ObjectId
+  user      users @relation(fields: [userId], references: [id])
+  rating    Int
+  comment   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([productId, userId])
+}
+
+model inventoryHistory {
+  id        String @id @default(auto()) @map("_id") @db.ObjectId
+  productId String @db.ObjectId
+  product   products @relation(fields: [productId], references: [id])
+  shopId    String @db.ObjectId
+  delta     Int
+  stockAfter Int
+  reason    String
+  actorId   String
+  createdAt DateTime @default(now())
+  @@index([shopId, createdAt])
+}
+
+model behaviorLog {
+  id        String @id @default(auto()) @map("_id") @db.ObjectId
+  eventId   String @unique
+  action    String
+  userId    String?
+  source    String
+  type      String
+  message   String
+  metadata  Json?
+  createdAt DateTime @default(now())
+  @@index([action, createdAt])
+  @@index([userId, createdAt])
+}
+
+enum orderStatus {
+  Pending
+  Confirmed
+  Processing
+  Shipped
+  Delivered
+  Cancelled
+  Returned
+  Refunded
+}
+
+enum paymentStatus {
+  Pending
+  Paid
+  Failed
+  Refunded
+}
+
+model orders {
+  id              String        @id @default(auto()) @map("_id") @db.ObjectId
+  orderNumber     String        @unique
+  userId          String        @db.ObjectId
+  user            users         @relation(fields: [userId], references: [id])
+  shopId          String        @db.ObjectId
+  shop            shops         @relation(fields: [shopId], references: [id])
+  items           orderItems[]
+  subTotal        Float
+  shippingFee     Float         @default(0)
+  discount        Float         @default(0)
+  discountCodeId  String?       @db.ObjectId
+  totalAmount     Float
+  status          orderStatus   @default(Pending)
+  paymentStatus   paymentStatus @default(Pending)
+  paymentMethod   String?
+  currency        String @default("usd")
+  platformFeeCents Int?
+  stripePaymentId String?
+  stripeRefundId  String?
+  refundState     String?
+  shippingAddress Json
+  note            String?
+  trackingNumber  String?
+  estimatedDelivery DateTime?
+  deliveredAt     DateTime?
+  cancelledAt     DateTime?
+  cancelReason    String?
+  moderationHold Boolean @default(false)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  @@index([createdAt])
+  @@index([status, createdAt])
+  @@index([shopId, createdAt])
+  @@index([shopId, userId, createdAt])
+  @@index([paymentStatus, status, createdAt])
+}
+
+model productReport {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  productId String @db.ObjectId
+  shopId String @db.ObjectId
+  reporterId String @db.ObjectId
+  source String
+  category String
+  reason String
+  snapshot Json
+  dedupeKey String @unique
+  status String @default("Pending")
+  resolutionReason String?
+  resolvedBy String? @db.ObjectId
+  resolvedAt DateTime?
+  violationId String? @db.ObjectId
+  createdAt DateTime @default(now())
+  @@index([status, createdAt])
+  @@index([productId, createdAt])
+}
+
+model productViolation {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  productId String @db.ObjectId
+  shopId String @db.ObjectId
+  sellerId String @db.ObjectId
+  actorId String @db.ObjectId
+  productTitle String
+  category String
+  reason String
+  severity String
+  productAction String
+  sellerAction String
+  suspendedUntil DateTime?
+  occurrence Int
+  reports Json
+  followupStatus String @default("Queued")
+  followupRevision Int @default(0)
+  followupCursor String? @db.ObjectId
+  affectedOrders Int @default(0)
+  createdAt DateTime @default(now())
+  @@index([sellerId, createdAt])
+  @@index([followupStatus, createdAt])
+}
+
+// Private seller/customer order work; admin APIs never return these records.
+model moderationOrderTask {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  violationId String @db.ObjectId
+  orderId String @db.ObjectId
+  shopId String @db.ObjectId
+  productTitle String
+  reason String
+  status String @default("Pending")
+  resolution String?
+  resolvedAt DateTime?
+  createdAt DateTime @default(now())
+  @@unique([violationId, orderId])
+  @@index([shopId, status, createdAt])
+}
+
+model sellerUnsuspendRequest {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  sellerId String @db.ObjectId
+  shopId String @db.ObjectId
+  seller sellers @relation(fields: [sellerId], references: [id])
+  shop shops @relation(fields: [shopId], references: [id])
+  reason String
+  status String @default("Pending")
+  adminReason String?
+  reviewedBy String?
+  reviewedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([sellerId, status])
+  @@index([status, createdAt])
+}
+
+model adminAudit {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  actorId String @db.ObjectId
+  action String
+  targetId String
+  reason String
+  before Json?
+  after Json?
+  createdAt DateTime @default(now())
+  @@index([createdAt])
+  @@index([targetId, createdAt])
+}
+
+// A shared write serializes owner changes, including concurrent demotions.
+model adminGuard {
+  id String @id @map("_id")
+  revision Int @default(0)
+}
+
+model notificationJob {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  requestKey String @unique
+  actorId String @db.ObjectId
+  title String
+  message String
+  audience String
+  recipientId String? @db.ObjectId
+  status String @default("Queued")
+  cursor String? @db.ObjectId
+  sent Int @default(0)
+  error String?
+  leaseUntil DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([status, createdAt])
+}
+
+model orderEvent {
+  id        String @id @default(auto()) @map("_id") @db.ObjectId
+  orderId   String @db.ObjectId
+  actorId   String
+  from      String
+  to        String
+  reason    String?
+  createdAt DateTime @default(now())
+  @@index([orderId, createdAt])
+}
+
+model returnRequest {
+  id          String @id @default(auto()) @map("_id") @db.ObjectId
+  orderId     String @unique @db.ObjectId
+  userId      String @db.ObjectId
+  shopId      String @db.ObjectId
+  reason      String
+  evidence    String[]
+  status      String @default("Requested")
+  sellerNote  String?
+  escalatedAt DateTime?
+  escalationReason String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([shopId, status])
+}
+
+model shoppingState {
+  id        String @id @map("_id") @db.ObjectId
+  payload   Json
+  revision  Int @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+model savedPcBuild {
+  id        String @id @map("_id") @db.ObjectId
+  ownerId   String @db.ObjectId
+  parts     Json
+  quote     Json?
+  revision  Int @default(0)
+  updatedAt DateTime @updatedAt
+  @@index([ownerId])
+}
+
+model pcBuild {
+  id        String @id @default(auto()) @map("_id") @db.ObjectId
+  ownerId   String @db.ObjectId
+  name      String
+  parts     Json
+  quote     Json?
+  updatedAt DateTime @updatedAt
+  @@index([ownerId])
+}
+
+model pcBuildAvailabilityWatch {
+  id        String @id @default(auto()) @map("_id") @db.ObjectId
+  buildId   String @db.ObjectId
+  ownerId   String @db.ObjectId
+  productId String @db.ObjectId
+  @@unique([buildId, productId])
+  @@index([productId])
+}
+
+model orderItems {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  orderId     String   @db.ObjectId
+  order       orders   @relation(fields: [orderId], references: [id])
+  productId   String   @db.ObjectId
+  variantId   String?  @db.ObjectId
+  sku         String?
+  product     products @relation(fields: [productId], references: [id])
+  title       String
+  image       String?
+  color       String?
+  size        String?
+  quantity    Int
+  unitPrice   Float
+  totalPrice  Float
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([orderId])
+  @@index([productId, orderId])
+}
+
+model userAnalytics {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String   @unique @db.ObjectId
+  actions     Json[]
+  lastVisited DateTime
+  country     String?
+  city        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model productAnalytics {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  productId    String   @unique @db.ObjectId
+  shopId       String?  @db.ObjectId
+  cartAdds     Int      @default(0)
+  views        Int      @default(0)
+  wishListAdds Int      @default(0)
+  purchases    Int      @default(0)
+  lastViewedAt DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model address {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  user      users    @relation(fields: [userId], references: [id])
+  label     String
+  name      String
+  street    String
+  city      String
+  zip       String
+  country   String
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ─── PC Builder Chatbot ─────────────────────────────────────────────
+
+// Pre-configured PC build templates (admin-managed)
+model pcBuildTemplate {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  name        String                              // e.g. "Gaming Entry", "Workstation Pro"
+  purpose     String                              // "gaming" | "office" | "design" | "streaming" | "learning"
+  budgetMin   Float                               // Minimum budget (VND)
+  budgetMax   Float                               // Maximum budget (VND)
+  components  Json                                // { cpu: "...", gpu: "...", ram: "...", ... }
+  productIds  String[] @db.ObjectId               // Links to actual products in shops
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// Chatbot conversation session
+model chatbotConversation {
+  id        String           @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String?          @db.ObjectId          // null for anonymous guests
+  sessionId String                                 // UUID for anonymous users
+  status    String           @default("active")    // "active" | "closed"
+  context   Json?                                  // Stores context: purpose, budget, preferences
+  messages  chatbotMessage[]
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+}
+
+// Individual chatbot messages
+model chatbotMessage {
+  id             String              @id @default(auto()) @map("_id") @db.ObjectId
+  conversationId String              @db.ObjectId
+  conversation   chatbotConversation @relation(fields: [conversationId], references: [id])
+  role           String                              // "user" | "bot" | "system"
+  content        String
+  messageType    String              @default("text") // "text" | "product_card" | "config_suggestion" | "quick_reply"
+  metadata       Json?                               // Extra data (products, choices, etc.)
+  createdAt      DateTime            @default(now())
+}
+
+enum notificationType {
+  NewOrder
+  OrderConfirmed
+  OrderShipped
+  OrderDelivered
+  OrderCancelled
+  OrderRefunded
+  Promotion
+  NewReview
+  LowStock
+  System
+}
+
+model notifications {
+  id          String           @id @default(auto()) @map("_id") @db.ObjectId
+  title       String
+  message     String
+  type        notificationType
+  isRead      Boolean          @default(false)
+  redirectUrl String?
+  userId      String?          @db.ObjectId
+  user        users?           @relation(fields: [userId], references: [id])
+  sellerId    String?          @db.ObjectId
+  seller      sellers?         @relation(fields: [sellerId], references: [id])
+  orderId     String?          @db.ObjectId
+  metadata    Json?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model conversationGroup {
+  id             String    @id @default(auto()) @map("_id") @db.ObjectId
+  isGroup        Boolean   @default(false)
+  name           String?
+  creatorId      String
+  participantIds String[]  @db.ObjectId
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model Participant {
+  id             String    @id @default(auto()) @map("_id") @db.ObjectId
+  conversationId String    @db.ObjectId
+  userId         String?   @db.ObjectId
+  sellerId       String?   @db.ObjectId
+  lastSeenAt     DateTime?
+  isOnline       Boolean   @default(false)
+  unreadCount    Int       @default(0)
+  muted          Boolean   @default(false)
+  joinedAt       DateTime  @default(now())
+}
+
+model message {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  conversationId String   @db.ObjectId
+  senderId       String   @db.ObjectId
+  senderType     String
+  content        String?
+  attachments    String[]
+  status         String   @default("sent")
+  createdAt      DateTime @default(now())
+
+  @@unique([conversationId, senderId, content, createdAt])
+}
+
+// ─── User Behavior Logging Configuration ───────────────────────────
+// Single-document config controlling which user actions get logged to Kafka.
+// Each boolean field toggles logging for a specific behavior category.
+model log_config {
+  id        String  @id @default(auto()) @map("_id") @db.ObjectId
+
+  // Auth behaviors
+  userLogin          Boolean @default(true)
+  userRegistration   Boolean @default(true)
+  userLogout         Boolean @default(false)
+  passwordChange     Boolean @default(true)
+  passwordReset      Boolean @default(true)
+
+  // Product behaviors
+  productView        Boolean @default(true)
+  productSearch      Boolean @default(true)
+  productFilter      Boolean @default(false)
+  addToCart          Boolean @default(true)
+  addToWishlist      Boolean @default(true)
+
+  // Order behaviors
+  orderCreated       Boolean @default(true)
+  orderCancelled     Boolean @default(true)
+  paymentAttempt     Boolean @default(true)
+  paymentSuccess     Boolean @default(true)
+  paymentFailed      Boolean @default(true)
+  couponUsed         Boolean @default(false)
+
+  // Seller behaviors
+  sellerLogin        Boolean @default(true)
+  sellerRegistration Boolean @default(true)
+  shopCreated        Boolean @default(true)
+  productCreated     Boolean @default(true)
+  productDeleted     Boolean @default(true)
+  orderStatusChange  Boolean @default(true)
+
+  // System / infra behaviors
+  apiErrors          Boolean @default(true)
+  rateLimitHit       Boolean @default(true)
+  webhookEvents      Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
